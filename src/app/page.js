@@ -65,6 +65,7 @@ const TARGET_BANDS = [
     id: '600+',
     label: '600+',
     sub: 'Nền tảng vững',
+    rgb: '52, 211, 153', // Emerald
     borderGlow: 'border-emerald-400/50 shadow-emerald-500/15',
     badgeBg: 'bg-emerald-500/20 text-emerald-300 border-emerald-400/40',
     barColor: 'from-emerald-400 to-teal-400',
@@ -74,6 +75,7 @@ const TARGET_BANDS = [
     id: '750+',
     label: '750+',
     sub: 'Bứt tốc mục tiêu',
+    rgb: '56, 189, 248', // Cyan/Sky
     borderGlow: 'border-cyan-400/50 shadow-cyan-500/15',
     badgeBg: 'bg-cyan-500/20 text-cyan-300 border-cyan-400/40',
     barColor: 'from-cyan-400 to-blue-400',
@@ -83,6 +85,7 @@ const TARGET_BANDS = [
     id: '850+',
     label: '850+',
     sub: 'Cao thủ săn điểm',
+    rgb: '167, 139, 250', // Violet
     borderGlow: 'border-violet-400/50 shadow-violet-500/15',
     badgeBg: 'bg-violet-500/20 text-violet-300 border-violet-400/40',
     barColor: 'from-violet-400 to-fuchsia-400',
@@ -92,6 +95,7 @@ const TARGET_BANDS = [
     id: '990',
     label: '990 🎯',
     sub: 'Đỉnh cao tuyệt đối',
+    rgb: '251, 191, 36', // Amber Gold
     borderGlow: 'border-amber-400/60 shadow-amber-500/20',
     badgeBg: 'bg-amber-500/20 text-amber-300 border-amber-400/50',
     barColor: 'from-amber-400 via-yellow-300 to-orange-400',
@@ -105,7 +109,7 @@ export default function LoginPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(true);
   const [selectedBand, setSelectedBand] = useState('750+');
-  const [focusedField, setFocusedField] = useState(null); // 'email' | 'password' | null
+  const [focusedField, setFocusedField] = useState(null);
 
   const [error, setError] = useState('');
   const [shakeForm, setShakeForm] = useState(false);
@@ -126,7 +130,21 @@ export default function LoginPage() {
   const cardRef = useRef(null);
   const [tilt, setTilt] = useState({ rotateX: 0, rotateY: 0, glowX: 50, glowY: 50 });
 
+  // Refs cho Canvas Chòm Sao + Sóng Âm Thanh ở cột phải
+  const rightPanelRef = useRef(null);
+  const canvasRef = useRef(null);
+  const mousePosRef = useRef({ x: -1000, y: -1000 });
+  const typingBoostRef = useRef(0);
+  const bandRgbRef = useRef('56, 189, 248');
+
   const router = useRouter();
+
+  const activeBandConfig = TARGET_BANDS.find((b) => b.id === selectedBand) || TARGET_BANDS[1];
+
+  // Đồng bộ màu RGB của Target Band sang ref cho Canvas đọc mượt mà không re-render
+  useEffect(() => {
+    bandRgbRef.current = activeBandConfig.rgb;
+  }, [activeBandConfig]);
 
   // Khôi phục tài khoản & mục tiêu đã lưu
   useEffect(() => {
@@ -138,7 +156,148 @@ export default function LoginPage() {
     }
   }, []);
 
-  // Hiệu ứng gõ chữ Typewriter
+  // ENGINE CANVAS: CHÒM SAO NỐI CHUỘT + SÓNG ÂM THANH DAO ĐỘNG KHI GÕ PHÍM
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    const container = rightPanelRef.current;
+    if (!canvas || !container) return;
+
+    const ctx = canvas.getContext('2d');
+    let animationFrameId;
+    let width = 0;
+    let height = 0;
+    let particles = [];
+    let wavePhase = 0;
+
+    const initParticles = () => {
+      const count = Math.min(55, Math.floor((width * height) / 14000));
+      particles = Array.from({ length: Math.max(25, count) }, () => ({
+        x: Math.random() * width,
+        y: Math.random() * height,
+        vx: (Math.random() - 0.5) * 0.55,
+        vy: (Math.random() - 0.5) * 0.55,
+        radius: Math.random() * 1.8 + 1,
+      }));
+    };
+
+    const handleResize = () => {
+      if (!container || !canvas) return;
+      const rect = container.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      width = rect.width;
+      height = rect.height;
+      canvas.width = width * dpr;
+      canvas.height = height * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      initParticles();
+    };
+
+    handleResize();
+    window.addEventListener('resize', handleResize);
+
+    const render = () => {
+      ctx.clearRect(0, 0, width, height);
+      const rgb = bandRgbRef.current;
+
+      // 1. VẼ VÙNG SÁNG THEO CON TRỎ CHUỘT (MOUSE SPOTLIGHT)
+      const mx = mousePosRef.current.x;
+      const my = mousePosRef.current.y;
+      if (mx > -500 && my > -500) {
+        const grad = ctx.createRadialGradient(mx, my, 0, mx, my, 180);
+        grad.addColorStop(0, `rgba(${rgb}, 0.14)`);
+        grad.addColorStop(1, `rgba(${rgb}, 0)`);
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, width, height);
+      }
+
+      // 2. VẼ CHÒM SAO & ĐƯỜNG NỐI TƯƠNG TÁC CHUỘT
+      for (let i = 0; i < particles.length; i++) {
+        const p = particles[i];
+        p.x += p.vx;
+        p.y += p.vy;
+
+        if (p.x < 0 || p.x > width) p.vx *= -1;
+        if (p.y < 0 || p.y > height) p.vy *= -1;
+
+        // Vẽ hạt sao
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(${rgb}, 0.65)`;
+        ctx.fill();
+
+        // Nối các hạt sao gần nhau
+        for (let j = i + 1; j < particles.length; j++) {
+          const p2 = particles[j];
+          const dx = p.x - p2.x;
+          const dy = p.y - p2.y;
+          const dist = Math.sqrt(dx * dx + dy * dy);
+          if (dist < 115) {
+            ctx.beginPath();
+            ctx.moveTo(p.x, p.y);
+            ctx.lineTo(p2.x, p2.y);
+            ctx.strokeStyle = `rgba(${rgb}, ${(1 - dist / 115) * 0.22})`;
+            ctx.lineWidth = 0.8;
+            ctx.stroke();
+          }
+        }
+
+        // Nối hạt sao với con trỏ chuột khi di chuột gần
+        const dxMouse = p.x - mx;
+        const dyMouse = p.y - my;
+        const distMouse = Math.sqrt(dxMouse * dxMouse + dyMouse * dyMouse);
+        if (distMouse < 160) {
+          ctx.beginPath();
+          ctx.moveTo(p.x, p.y);
+          ctx.lineTo(mx, my);
+          ctx.strokeStyle = `rgba(${rgb}, ${(1 - distMouse / 160) * 0.55})`;
+          ctx.lineWidth = 1.2;
+          ctx.stroke();
+
+          // Lực hút nhẹ về phía con trỏ chuột
+          p.x -= dxMouse * 0.008;
+          p.y -= dyMouse * 0.008;
+        }
+      }
+
+      // 3. VẼ 3 DẢI SÓNG ÂM THANH LISTENING DAO ĐỘNG KHI GÕ PHÍM
+      wavePhase += 0.04 + typingBoostRef.current * 0.004;
+      typingBoostRef.current = Math.max(0, typingBoostRef.current * 0.92); // Giảm dần độ nảy sau khi ngừng gõ
+
+      const baseAmplitude = 10 + typingBoostRef.current;
+      const waves = [
+        { amp: baseAmplitude * 1.1, freq: 0.012, speed: 1, alpha: 0.25, yOffset: height - 55 },
+        { amp: baseAmplitude * 0.8, freq: 0.018, speed: -1.3, alpha: 0.18, yOffset: height - 42 },
+        { amp: baseAmplitude * 0.55, freq: 0.024, speed: 1.7, alpha: 0.12, yOffset: height - 30 },
+      ];
+
+      waves.forEach((w) => {
+        ctx.beginPath();
+        for (let x = 0; x <= width; x += 4) {
+          // Biên độ lớn ở giữa và thu nhỏ về 2 mép màn hình
+          const edgeDamp = Math.sin((x / width) * Math.PI);
+          const y =
+            w.yOffset +
+            Math.sin(x * w.freq + wavePhase * w.speed) * w.amp * edgeDamp;
+          if (x === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.strokeStyle = `rgba(${rgb}, ${w.alpha})`;
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      });
+
+      animationFrameId = requestAnimationFrame(render);
+    };
+
+    render();
+
+    return () => {
+      cancelAnimationFrame(animationFrameId);
+      window.removeEventListener('resize', handleResize);
+    };
+  }, []);
+
+  // Hiệu ứng gõ chữ Typewriter cột trái
   useEffect(() => {
     const currentPhrase = TYPEWRITER_PHRASES[phraseIdx];
     const speed = isDeleting ? 35 : 65;
@@ -159,13 +318,18 @@ export default function LoginPage() {
     return () => clearTimeout(timer);
   }, [charIdx, isDeleting, phraseIdx]);
 
+  // Kích hoạt xung sóng âm thanh mỗi khi người dùng gõ phím
+  const triggerKeystrokeWave = () => {
+    typingBoostRef.current = Math.min(34, typingBoostRef.current + 14);
+  };
+
   // Tính toán mức độ sẵn sàng (Readiness Meter 0% -> 100%)
   const readinessPercent =
     (email.trim().length > 0 ? 45 : 0) +
     (password.length > 0 ? 45 : 0) +
     (selectedBand ? 10 : 0);
 
-  // Tính toán biểu cảm & lời thoại Mascot Khầy Băng theo thao tác
+  // Biểu cảm & lời thoại Mascot Khầy Băng
   const getMascotState = () => {
     if (loading) {
       return {
@@ -219,10 +383,9 @@ export default function LoginPage() {
   };
 
   const mascot = getMascotState();
-  const activeBandConfig = TARGET_BANDS.find((b) => b.id === selectedBand) || TARGET_BANDS[1];
 
-  // Xử lý hiệu ứng nghiêng 3D theo chuột cột trái
-  const handleMouseMove = (e) => {
+  // Xử lý nghiêng 3D cột trái
+  const handleMouseMoveLeft = (e) => {
     if (!cardRef.current) return;
     const rect = cardRef.current.getBoundingClientRect();
     const x = e.clientX - rect.left;
@@ -238,8 +401,22 @@ export default function LoginPage() {
     setTilt({ rotateX, rotateY, glowX, glowY });
   };
 
-  const handleMouseLeave = () => {
+  const handleMouseLeaveLeft = () => {
     setTilt({ rotateX: 0, rotateY: 0, glowX: 50, glowY: 50 });
+  };
+
+  // Cập nhật tọa độ chuột cho Canvas chòm sao cột phải
+  const handleMouseMoveRight = (e) => {
+    if (!rightPanelRef.current) return;
+    const rect = rightPanelRef.current.getBoundingClientRect();
+    mousePosRef.current = {
+      x: e.clientX - rect.left,
+      y: e.clientY - rect.top,
+    };
+  };
+
+  const handleMouseLeaveRight = () => {
+    mousePosRef.current = { x: -1000, y: -1000 };
   };
 
   const handleSelectChallengeOption = (idx) => {
@@ -408,8 +585,8 @@ export default function LoginPage() {
           {/* THẺ MINI-GAME TƯƠNG TÁC 3D TILT */}
           <div
             ref={cardRef}
-            onMouseMove={handleMouseMove}
-            onMouseLeave={handleMouseLeave}
+            onMouseMove={handleMouseMoveLeft}
+            onMouseLeave={handleMouseLeaveLeft}
             style={{
               transform: `perspective(1000px) rotateX(${tilt.rotateX}deg) rotateY(${tilt.rotateY}deg)`,
               transition: 'transform 0.15s ease-out',
@@ -532,13 +709,28 @@ export default function LoginPage() {
         </div>
       </div>
 
-      {/* CỘT PHẢI: TRẠM CHECK-IN LỚP HỌC (MASCOT + TARGET BAND + READINESS METER) */}
-      <div className="flex-1 lg:w-[47%] flex flex-col items-center justify-center px-5 py-10 sm:px-10 bg-slate-950 relative">
-        <div className="absolute w-80 h-80 bg-emerald-500/10 rounded-full blur-3xl pointer-events-none" />
+      {/* CỘT PHẢI: NỀN CHÒM SAO TƯƠNG TÁC CHUỘT + SÓNG ÂM THANH GÕ PHÍM */}
+      <div
+        ref={rightPanelRef}
+        onMouseMove={handleMouseMoveRight}
+        onMouseLeave={handleMouseLeaveRight}
+        className="flex-1 lg:w-[47%] flex flex-col items-center justify-center px-5 py-10 sm:px-10 bg-[#050912] relative overflow-hidden"
+      >
+        {/* CANVAS CHÒM SAO + SÓNG ÂM THANH LISTENING */}
+        <canvas
+          ref={canvasRef}
+          className="absolute inset-0 w-full h-full pointer-events-none z-0"
+        />
+
+        {/* Ánh sáng hào quang mềm ở tâm khung đăng nhập đổi màu theo Target Band */}
+        <div
+          className="absolute w-96 h-96 rounded-full blur-3xl pointer-events-none transition-colors duration-700 z-0"
+          style={{ backgroundColor: `rgba(${activeBandConfig.rgb}, 0.12)` }}
+        />
 
         <div className="relative z-10 w-full max-w-md flex flex-col gap-4">
           {/* 1. MASCOT KHẦY BĂNG PHẢN ỨNG THEO THỜI GIAN THỰC */}
-          <div className="flex items-center gap-3.5 bg-slate-900/90 border border-white/10 rounded-2xl p-3.5 shadow-lg backdrop-blur-xl">
+          <div className="flex items-center gap-3.5 bg-slate-900/75 border border-white/10 rounded-2xl p-3.5 shadow-lg backdrop-blur-xl">
             <div
               className={`w-12 h-12 shrink-0 rounded-2xl bg-gradient-to-br ${mascot.bg} flex items-center justify-center text-2xl shadow-md animate-mascot transition-all duration-300`}
             >
@@ -557,9 +749,9 @@ export default function LoginPage() {
             </div>
           </div>
 
-          {/* 2. KHUNG FORM ĐĂNG NHẬP ĐỔI MÀU VIỀN THEO TARGET BAND */}
+          {/* 2. KHUNG FORM ĐĂNG NHẬP GLASSMORPHISM */}
           <div
-            className={`w-full rounded-3xl bg-slate-900/90 backdrop-blur-2xl p-6 sm:p-8 shadow-2xl border transition-all duration-300 ${
+            className={`w-full rounded-3xl bg-slate-900/75 backdrop-blur-2xl p-6 sm:p-8 shadow-2xl border transition-all duration-300 ${
               shakeForm
                 ? 'animate-shake border-rose-500/70 shadow-rose-500/20'
                 : activeBandConfig.borderGlow
@@ -604,7 +796,10 @@ export default function LoginPage() {
                       <button
                         key={band.id}
                         type="button"
-                        onClick={() => setSelectedBand(band.id)}
+                        onClick={() => {
+                          setSelectedBand(band.id);
+                          triggerKeystrokeWave();
+                        }}
                         className={`py-2 px-1 rounded-xl border text-xs font-black transition-all cursor-pointer ${
                           isSelected
                             ? `${band.badgeBg} scale-[1.03] shadow-sm`
@@ -633,7 +828,10 @@ export default function LoginPage() {
                     value={email}
                     onFocus={() => setFocusedField('email')}
                     onBlur={() => setFocusedField(null)}
-                    onChange={(e) => setEmail(e.target.value)}
+                    onChange={(e) => {
+                      setEmail(e.target.value);
+                      triggerKeystrokeWave();
+                    }}
                     placeholder="Nhập tên tài khoản học viên"
                     className="w-full rounded-2xl border border-white/10 bg-white/5 pl-11 pr-4 py-3.5 text-sm font-semibold text-white placeholder-slate-500 transition focus:bg-white/10 focus:outline-none focus:border-emerald-400 focus:ring-4 focus:ring-emerald-400/15"
                   />
@@ -655,7 +853,10 @@ export default function LoginPage() {
                     value={password}
                     onFocus={() => setFocusedField('password')}
                     onBlur={() => setFocusedField(null)}
-                    onChange={(e) => setPassword(e.target.value)}
+                    onChange={(e) => {
+                      setPassword(e.target.value);
+                      triggerKeystrokeWave();
+                    }}
                     placeholder="••••••••"
                     className="w-full rounded-2xl border border-white/10 bg-white/5 pl-11 pr-14 py-3.5 text-sm font-semibold text-white placeholder-slate-500 transition focus:bg-white/10 focus:outline-none focus:border-emerald-400 focus:ring-4 focus:ring-emerald-400/15"
                   />
