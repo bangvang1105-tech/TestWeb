@@ -97,6 +97,49 @@ const MENU_CONFIG = [
 
 const TARGET_OPTIONS = ['600+', '750+', '850+', '990'];
 
+// Bảng màu Aurora & Spotlight tự động đổi theo Target Band
+const BAND_AMBIENT_THEMES = {
+  '600+': {
+    orb1: 'bg-emerald-400/25',
+    orb2: 'bg-teal-400/20',
+    spotlightDark: 'rgba(16, 185, 129, 0.14)',
+    spotlightLight: 'rgba(16, 185, 129, 0.12)',
+    accentText: 'text-emerald-500',
+  },
+  '750+': {
+    orb1: 'bg-cyan-400/25',
+    orb2: 'bg-sky-500/20',
+    spotlightDark: 'rgba(56, 189, 248, 0.14)',
+    spotlightLight: 'rgba(14, 165, 233, 0.11)',
+    accentText: 'text-cyan-500',
+  },
+  '850+': {
+    orb1: 'bg-violet-500/25',
+    orb2: 'bg-fuchsia-500/20',
+    spotlightDark: 'rgba(139, 92, 246, 0.16)',
+    spotlightLight: 'rgba(139, 92, 246, 0.11)',
+    accentText: 'text-violet-500',
+  },
+  '990': {
+    orb1: 'bg-amber-400/30',
+    orb2: 'bg-orange-500/20',
+    spotlightDark: 'rgba(251, 191, 36, 0.16)',
+    spotlightLight: 'rgba(245, 158, 11, 0.13)',
+    accentText: 'text-amber-500',
+  },
+};
+
+// Các biểu tượng TOEIC bay lơ lửng tạo chiều sâu Parallax ở tầng nền
+const PARALLAX_ICONS = [
+  { label: '990', pos: 'top-24 left-[18%]', depth: 24, size: 'text-2xl font-black' },
+  { label: '🏆', pos: 'top-36 right-[10%]', depth: -30, size: 'text-3xl' },
+  { label: '🎧', pos: 'top-[48%] left-[16%]', depth: -18, size: 'text-2xl' },
+  { label: '⚡', pos: 'top-[55%] right-[8%]', depth: 28, size: 'text-3xl' },
+  { label: 'A+', pos: 'bottom-28 left-[22%]', depth: 20, size: 'text-xl font-black' },
+  { label: '🔥', pos: 'bottom-24 right-[16%]', depth: -24, size: 'text-2xl' },
+  { label: 'ETS', pos: 'top-20 left-[55%]', depth: 16, size: 'text-sm font-black tracking-widest' },
+];
+
 export default function HomePage() {
   const router = useRouter();
   const [activeMenu, setActiveMenu] = useState('Tổng quan');
@@ -117,6 +160,12 @@ export default function HomePage() {
   const [leaderboardData, setLeaderboardData] = useState([]);
   const [targetBand, setTargetBand] = useState('750+');
 
+  // Chế độ Sáng / Đấu trường Đêm (Dark Arena Mode)
+  const [darkMode, setDarkMode] = useState(false);
+
+  // Tọa độ chuột cho hiệu ứng Spotlight & Parallax nền
+  const [mousePos, setMousePos] = useState({ x: 500, y: 300, normX: 0, normY: 0 });
+
   // State cho Vòng quay nhiệm vụ ngẫu nhiên
   const [randomMission, setRandomMission] = useState(null);
   const [isSpinningMission, setIsSpinningMission] = useState(false);
@@ -128,7 +177,9 @@ export default function HomePage() {
     setIsMounted(true);
     const storedId = localStorage.getItem('userId');
     const savedBand = localStorage.getItem('targetBand');
+    const savedTheme = localStorage.getItem('homeDarkMode');
     if (savedBand) setTargetBand(savedBand);
+    if (savedTheme === 'true') setDarkMode(true);
 
     if (!storedId) {
       router.push('/');
@@ -202,18 +253,32 @@ export default function HomePage() {
     initializeDashboardData();
   }, [activeMenu, currentUserId]);
 
-  // Khởi tạo sẵn 1 nhiệm vụ ngẫu nhiên sau khi tải xong progress
   useEffect(() => {
     if (!loadingProgress && !randomMission) {
       pickRandomMission(false);
     }
   }, [loadingProgress]);
 
+  const handleToggleDarkMode = () => {
+    const next = !darkMode;
+    setDarkMode(next);
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('homeDarkMode', String(next));
+    }
+  };
+
   const handleChangeTargetBand = (newBand) => {
     setTargetBand(newBand);
     if (typeof window !== 'undefined') {
       localStorage.setItem('targetBand', newBand);
     }
+  };
+
+  const handleGlobalMouseMove = (e) => {
+    const { clientX, clientY } = e;
+    const normX = (clientX / window.innerWidth - 0.5) * 2;
+    const normY = (clientY / window.innerHeight - 0.5) * 2;
+    setMousePos({ x: clientX, y: clientY, normX, normY });
   };
 
   const handleLogout = () => {
@@ -276,11 +341,9 @@ export default function HomePage() {
     }
   };
 
-  // --- VÒNG QUAY NHIỆM VỤ NGẪU NHIÊN (SMART RANDOM MISSION) ---
   const pickRandomMission = (withAnimation = true) => {
     const pool = [];
 
-    // 1. Gom các bài Từ vựng chưa xong
     VOCAB_TOPICS.forEach((t) => {
       const modes = [
         { key: 'flashcard', label: 'Flashcards' },
@@ -302,7 +365,6 @@ export default function HomePage() {
       });
     });
 
-    // 2. Gom các bài Ngữ pháp sinh tồn chưa xong
     GRAMMAR_TOPICS.forEach((g) => {
       const id = `exercise_grammar_practice_${g.id}`;
       if (userProgress[id]?.status !== 'completed') {
@@ -317,7 +379,6 @@ export default function HomePage() {
       }
     });
 
-    // 3. Gom các bài Luyện Part chưa xong
     [...EXERCISE_PARTS.listening, ...EXERCISE_PARTS.reading]
       .filter((p) => p.key !== 'grammar_list')
       .forEach((p) => {
@@ -431,50 +492,58 @@ export default function HomePage() {
 
   const renderStatusLabel = (status, type = 'lesson') => {
     if (type === 'exam') {
-      if (status === 'not_started') return <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-slate-100 text-slate-500"><span className="w-1.5 h-1.5 rounded-full bg-slate-400"></span>Chưa thi</span>;
-      if (status === 'in_progress') return <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-sky-50 text-sky-600 border border-sky-200"><span className="w-1.5 h-1.5 rounded-full bg-sky-500 animate-pulse"></span>Đang thi dở</span>;
-      if (status === 'completed') return <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200"><span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>Đã thi xong</span>;
+      if (status === 'not_started') return <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold ${darkMode ? 'bg-white/10 text-slate-300' : 'bg-slate-100 text-slate-500'}`}><span className="w-1.5 h-1.5 rounded-full bg-slate-400"></span>Chưa thi</span>;
+      if (status === 'in_progress') return <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-sky-500/15 text-sky-500 border border-sky-400/30"><span className="w-1.5 h-1.5 rounded-full bg-sky-500 animate-pulse"></span>Đang thi dở</span>;
+      if (status === 'completed') return <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-500/15 text-emerald-500 border border-emerald-400/30"><span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>Đã thi xong</span>;
     } else {
-      if (status === 'not_started') return <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-slate-100 text-slate-500"><span className="w-1.5 h-1.5 rounded-full bg-slate-400"></span>Chưa học</span>;
-      if (status === 'in_progress') return <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-50 text-amber-700 border border-amber-200"><span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse"></span>Đang làm dở</span>;
-      if (status === 'completed') return <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200"><span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>Đã hoàn thành</span>;
+      if (status === 'not_started') return <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold ${darkMode ? 'bg-white/10 text-slate-300' : 'bg-slate-100 text-slate-500'}`}><span className="w-1.5 h-1.5 rounded-full bg-slate-400"></span>Chưa học</span>;
+      if (status === 'in_progress') return <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-500/15 text-amber-500 border border-amber-400/30"><span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse"></span>Đang làm dở</span>;
+      if (status === 'completed') return <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-500/15 text-emerald-500 border border-emerald-400/30"><span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>Đã hoàn thành</span>;
     }
     return null;
   };
+
+  // Class tái sử dụng cho Card theo chế độ Sáng / Đêm
+  const cardSurface = darkMode
+    ? 'bg-slate-900/75 border-white/10 text-slate-100 backdrop-blur-xl hover:border-emerald-400/60'
+    : 'bg-white/85 border-slate-200/80 text-slate-800 backdrop-blur-md hover:border-emerald-400';
+
+  const subTextClass = darkMode ? 'text-slate-400' : 'text-slate-500';
+  const headingTextClass = darkMode ? 'text-white' : 'text-slate-800';
 
   // --- POPUP CHỌN CHẾ ĐỘ THI ---
   const renderExamModePopup = () => {
     if (!selectedTest) return null;
 
     return (
-      <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
-        <div className="bg-white rounded-3xl p-6 md:p-8 max-w-md w-full shadow-2xl relative border border-slate-100">
-          <button onClick={() => setSelectedTest(null)} className="absolute top-4 right-4 w-8 h-8 flex items-center justify-center rounded-full bg-slate-100 text-slate-500 hover:bg-slate-200 transition">✕</button>
+      <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/70 backdrop-blur-sm p-4">
+        <div className={`rounded-3xl p-6 md:p-8 max-w-md w-full shadow-2xl relative border ${darkMode ? 'bg-slate-900 border-white/15 text-white' : 'bg-white border-slate-100 text-slate-800'}`}>
+          <button onClick={() => setSelectedTest(null)} className={`absolute top-4 right-4 w-8 h-8 flex items-center justify-center rounded-full transition ${darkMode ? 'bg-white/10 text-slate-300 hover:bg-white/20' : 'bg-slate-100 text-slate-500 hover:bg-slate-200'}`}>✕</button>
           <div className="text-center mb-6">
-            <span className="inline-flex items-center justify-center w-14 h-14 bg-emerald-50 text-emerald-600 rounded-2xl text-2xl mb-3 shadow-inner">🎯</span>
-            <h3 className="text-xl font-black text-slate-800">Chọn chế độ phòng thi</h3>
-            <p className="text-xs text-emerald-600 mt-1 uppercase font-extrabold tracking-widest">{selectedTest.bookKey} • TEST {selectedTest.testId}</p>
+            <span className="inline-flex items-center justify-center w-14 h-14 bg-emerald-500/15 text-emerald-500 rounded-2xl text-2xl mb-3 shadow-inner">🎯</span>
+            <h3 className="text-xl font-black">Chọn chế độ phòng thi</h3>
+            <p className="text-xs text-emerald-500 mt-1 uppercase font-extrabold tracking-widest">{selectedTest.bookKey} • TEST {selectedTest.testId}</p>
           </div>
           <div className="flex flex-col gap-3.5">
             <button
               onClick={() => handleExamNavigation(selectedTest.bookKey, selectedTest.testId, 'full')}
-              className="text-left p-4 rounded-2xl border-2 border-rose-100 hover:border-rose-400 bg-white hover:bg-rose-50/50 transition group"
+              className={`text-left p-4 rounded-2xl border-2 transition group cursor-pointer ${darkMode ? 'border-rose-500/30 bg-white/5 hover:border-rose-400 hover:bg-rose-500/10' : 'border-rose-100 hover:border-rose-400 bg-white hover:bg-rose-50/50'}`}
             >
               <div className="flex items-center gap-3 mb-1">
                 <span className="text-xl group-hover:scale-110 transition-transform">🔥</span>
-                <span className="font-bold text-slate-800">Thi Thật (Full Test - 120 phút)</span>
+                <span className="font-bold">Thi Thật (Full Test - 120 phút)</span>
               </div>
-              <p className="text-xs text-slate-500 pl-8 leading-relaxed">Mô phỏng áp lực phòng thi chuẩn IIG. Đếm ngược 120 phút liên tục.</p>
+              <p className={`text-xs pl-8 leading-relaxed ${subTextClass}`}>Mô phỏng áp lực phòng thi chuẩn IIG. Đếm ngược 120 phút liên tục.</p>
             </button>
             <button
               onClick={() => handleExamNavigation(selectedTest.bookKey, selectedTest.testId, 'practice')}
-              className="text-left p-4 rounded-2xl border-2 border-emerald-100 hover:border-emerald-400 bg-white hover:bg-emerald-50/50 transition group"
+              className={`text-left p-4 rounded-2xl border-2 transition group cursor-pointer ${darkMode ? 'border-emerald-500/30 bg-white/5 hover:border-emerald-400 hover:bg-emerald-500/10' : 'border-emerald-100 hover:border-emerald-400 bg-white hover:bg-emerald-50/50'}`}
             >
               <div className="flex items-center gap-3 mb-1">
                 <span className="text-xl group-hover:scale-110 transition-transform">🌱</span>
-                <span className="font-bold text-slate-800">Luyện Tập Tự Do (Practice)</span>
+                <span className="font-bold">Luyện Tập Tự Do (Practice)</span>
               </div>
-              <p className="text-xs text-slate-500 pl-8 leading-relaxed">Tự do chọn từng Part muốn giải và xem đáp án, giải thích chi tiết.</p>
+              <p className={`text-xs pl-8 leading-relaxed ${subTextClass}`}>Tự do chọn từng Part muốn giải và xem đáp án, giải thích chi tiết.</p>
             </button>
           </div>
         </div>
@@ -490,40 +559,40 @@ export default function HomePage() {
       : 100;
 
     return (
-      <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
-        <div className="bg-white rounded-3xl p-6 md:p-8 max-w-md w-full shadow-2xl relative border border-slate-100">
-          <button onClick={() => setHistoryModalData(null)} className="absolute top-4 right-4 w-8 h-8 flex items-center justify-center rounded-full bg-slate-100 text-slate-500 hover:bg-slate-200 transition">✕</button>
+      <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/70 backdrop-blur-sm p-4">
+        <div className={`rounded-3xl p-6 md:p-8 max-w-md w-full shadow-2xl relative border ${darkMode ? 'bg-slate-900 border-white/15 text-white' : 'bg-white border-slate-100 text-slate-800'}`}>
+          <button onClick={() => setHistoryModalData(null)} className={`absolute top-4 right-4 w-8 h-8 flex items-center justify-center rounded-full transition ${darkMode ? 'bg-white/10 text-slate-300 hover:bg-white/20' : 'bg-slate-100 text-slate-500 hover:bg-slate-200'}`}>✕</button>
           <div className="text-center mb-5">
-            <span className="inline-flex items-center justify-center w-14 h-14 bg-emerald-50 text-emerald-600 rounded-2xl text-2xl mb-3">📊</span>
-            <h3 className="text-lg font-black text-slate-800">{historyModalData.title}</h3>
-            <p className="text-xs text-slate-400 font-semibold mt-0.5">{historyModalData.subtitle}</p>
+            <span className="inline-flex items-center justify-center w-14 h-14 bg-emerald-500/15 text-emerald-500 rounded-2xl text-2xl mb-3">📊</span>
+            <h3 className="text-lg font-black">{historyModalData.title}</h3>
+            <p className={`text-xs font-semibold mt-0.5 ${subTextClass}`}>{historyModalData.subtitle}</p>
           </div>
 
-          <div className="bg-slate-50 rounded-2xl p-5 border border-slate-100 mb-6 space-y-3">
+          <div className={`rounded-2xl p-5 border mb-6 space-y-3 ${darkMode ? 'bg-white/5 border-white/10' : 'bg-slate-50 border-slate-100'}`}>
             <div className="flex justify-between items-center">
-              <span className="text-xs font-bold text-slate-500 uppercase">Kết quả đạt được</span>
-              <span className="text-lg font-black text-emerald-600">{historyModalData.score} / {historyModalData.totalQuestions}</span>
+              <span className={`text-xs font-bold uppercase ${subTextClass}`}>Kết quả đạt được</span>
+              <span className="text-lg font-black text-emerald-500">{historyModalData.score} / {historyModalData.totalQuestions}</span>
             </div>
-            <div className="w-full h-2.5 bg-slate-200 rounded-full overflow-hidden">
+            <div className={`w-full h-2.5 rounded-full overflow-hidden ${darkMode ? 'bg-white/10' : 'bg-slate-200'}`}>
               <div className="h-full bg-emerald-500 rounded-full transition-all duration-500" style={{ width: `${pct}%` }}></div>
             </div>
-            <div className="flex justify-between items-center text-xs text-slate-500 pt-1">
-              <span>Độ chính xác: <strong className="text-slate-800">{pct}%</strong></span>
+            <div className={`flex justify-between items-center text-xs pt-1 ${subTextClass}`}>
+              <span>Độ chính xác: <strong className={headingTextClass}>{pct}%</strong></span>
               {historyModalData.updatedAt && (
-                <span>Lần cuối: <strong className="text-slate-700">{new Date(historyModalData.updatedAt).toLocaleDateString('vi-VN')}</strong></span>
+                <span>Lần cuối: <strong className={headingTextClass}>{new Date(historyModalData.updatedAt).toLocaleDateString('vi-VN')}</strong></span>
               )}
             </div>
           </div>
 
           <div className="flex gap-3">
-            <button onClick={() => setHistoryModalData(null)} className="flex-1 py-3 rounded-xl font-bold text-xs bg-slate-100 text-slate-600 hover:bg-slate-200 transition">Đóng</button>
+            <button onClick={() => setHistoryModalData(null)} className={`flex-1 py-3 rounded-xl font-bold text-xs transition ${darkMode ? 'bg-white/10 text-slate-300 hover:bg-white/20' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}>Đóng</button>
             <button
               onClick={() => {
                 const retryFn = historyModalData.onRetry;
                 setHistoryModalData(null);
                 retryFn();
               }}
-              className="flex-1 py-3 rounded-xl font-bold text-xs bg-emerald-600 text-white hover:bg-emerald-700 transition shadow-md shadow-emerald-600/20"
+              className="flex-1 py-3 rounded-xl font-bold text-xs bg-emerald-600 text-white hover:bg-emerald-500 transition shadow-md shadow-emerald-600/20"
             >
               Ôn luyện lại ngay 🚀
             </button>
@@ -535,35 +604,35 @@ export default function HomePage() {
 
   // --- CÁC HÀM RENDER DANH SÁCH THẺ ---
   const renderGrammarExerciseCards = () => {
-    if (loadingProgress) return <LoadingSkeleton />;
+    if (loadingProgress) return <LoadingSkeleton darkMode={darkMode} />;
     const dataList = buildDisplayData(GRAMMAR_TOPICS, 'grammar_practice');
 
     return (
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 mt-4 w-full">
         {dataList.map((item) => (
-          <div key={item.id} className="w-full min-h-[165px] rounded-2xl border border-slate-200/80 bg-white shadow-sm p-5 flex flex-col justify-between hover:border-emerald-400 hover:shadow-md transition duration-200">
+          <div key={item.id} className={`w-full min-h-[165px] rounded-2xl border shadow-sm p-5 flex flex-col justify-between hover:shadow-md transition duration-200 ${cardSurface}`}>
             <div className="mb-3">
               <div className="flex items-center justify-between gap-2 mb-1">
-                <span className="text-[10px] font-black text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded uppercase">Chuyên đề {item.id}</span>
+                <span className="text-[10px] font-black text-emerald-500 bg-emerald-500/15 px-2 py-0.5 rounded uppercase">Chuyên đề {item.id}</span>
                 {renderStatusLabel(item.status, 'lesson')}
               </div>
-              <h3 className="font-bold text-slate-800 text-sm mt-2 line-clamp-1">{item.title}</h3>
-              <p className="text-xs text-slate-400 mt-0.5">{item.subtitle}</p>
+              <h3 className={`font-bold text-sm mt-2 line-clamp-1 ${headingTextClass}`}>{item.title}</h3>
+              <p className={`text-xs mt-0.5 ${subTextClass}`}>{item.subtitle}</p>
             </div>
-            <div className="mt-auto pt-3 border-t border-slate-50 flex flex-col gap-2">
+            <div className={`mt-auto pt-3 border-t flex flex-col gap-2 ${darkMode ? 'border-white/10' : 'border-slate-100'}`}>
               {item.status === 'not_started' && (
-                <button onClick={() => handleNavigation('grammar_practice', item.id)} className="w-full py-2.5 rounded-xl font-bold text-xs bg-slate-900 text-white hover:bg-emerald-600 transition-all">Làm bài</button>
+                <button onClick={() => handleNavigation('grammar_practice', item.id)} className={`w-full py-2.5 rounded-xl font-bold text-xs transition-all cursor-pointer ${darkMode ? 'bg-emerald-500 text-slate-950 hover:bg-emerald-400' : 'bg-slate-900 text-white hover:bg-emerald-600'}`}>Làm bài</button>
               )}
               {item.status === 'in_progress' && (
                 <div className="flex gap-2">
-                  <button onClick={() => handleNavigation('grammar_practice', item.id, '&resume=true')} className="flex-1 py-2.5 rounded-xl font-bold text-xs bg-amber-500 text-white hover:bg-amber-600 transition-all">Tiếp tục</button>
-                  <button onClick={() => handleNavigation('grammar_practice', item.id, '&restart=true')} className="flex-1 py-2.5 rounded-xl font-bold text-xs bg-slate-100 text-slate-600 hover:bg-slate-200 transition-all">Làm lại</button>
+                  <button onClick={() => handleNavigation('grammar_practice', item.id, '&resume=true')} className="flex-1 py-2.5 rounded-xl font-bold text-xs bg-amber-500 text-white hover:bg-amber-600 transition-all cursor-pointer">Tiếp tục</button>
+                  <button onClick={() => handleNavigation('grammar_practice', item.id, '&restart=true')} className={`flex-1 py-2.5 rounded-xl font-bold text-xs transition-all cursor-pointer ${darkMode ? 'bg-white/10 text-slate-200 hover:bg-white/20' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}>Làm lại</button>
                 </div>
               )}
               {item.status === 'completed' && (
                 <div className="flex gap-2">
-                  <button onClick={() => openHistoryModal(`Ngữ pháp: ${item.title}`, item.subtitle, item.targetLessonId, () => handleNavigation('grammar_practice', item.id, '&restart=true'))} className="flex-1 py-2.5 rounded-xl font-bold text-xs border border-slate-200 text-slate-600 hover:bg-slate-50 transition-all">Kết quả</button>
-                  <button onClick={() => handleNavigation('grammar_practice', item.id, '&restart=true')} className="flex-1 py-2.5 rounded-xl font-bold text-xs bg-emerald-600 text-white hover:bg-emerald-700 transition-all">Ôn lại</button>
+                  <button onClick={() => openHistoryModal(`Ngữ pháp: ${item.title}`, item.subtitle, item.targetLessonId, () => handleNavigation('grammar_practice', item.id, '&restart=true'))} className={`flex-1 py-2.5 rounded-xl font-bold text-xs border transition-all cursor-pointer ${darkMode ? 'border-white/15 text-slate-200 hover:bg-white/10' : 'border-slate-200 text-slate-600 hover:bg-slate-50'}`}>Kết quả</button>
+                  <button onClick={() => handleNavigation('grammar_practice', item.id, '&restart=true')} className="flex-1 py-2.5 rounded-xl font-bold text-xs bg-emerald-600 text-white hover:bg-emerald-500 transition-all cursor-pointer">Ôn lại</button>
                 </div>
               )}
             </div>
@@ -574,35 +643,35 @@ export default function HomePage() {
   };
 
   const renderVocabTopicCards = (mode) => {
-    if (loadingProgress) return <LoadingSkeleton />;
+    if (loadingProgress) return <LoadingSkeleton darkMode={darkMode} />;
     const dataList = buildDisplayData(VOCAB_TOPICS, `vocab_${mode}`);
 
     return (
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 mt-4 w-full">
         {dataList.map((topic) => (
-          <div key={topic.id} className="w-full min-h-[165px] rounded-2xl border border-slate-200/80 bg-white shadow-sm p-5 flex flex-col justify-between hover:border-emerald-400 hover:shadow-md transition duration-200">
+          <div key={topic.id} className={`w-full min-h-[165px] rounded-2xl border shadow-sm p-5 flex flex-col justify-between hover:shadow-md transition duration-200 ${cardSurface}`}>
             <div className="mb-3">
               <div className="flex items-center justify-between gap-2 mb-1">
-                <span className="text-[10px] font-black text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded uppercase">Topic {topic.id}</span>
+                <span className="text-[10px] font-black text-emerald-500 bg-emerald-500/15 px-2 py-0.5 rounded uppercase">Topic {topic.id}</span>
                 {renderStatusLabel(topic.status, 'lesson')}
               </div>
-              <h3 className="font-bold text-slate-800 text-sm mt-2 line-clamp-1">{topic.title}</h3>
-              <p className="text-xs text-slate-400 mt-0.5">{topic.subtitle}</p>
+              <h3 className={`font-bold text-sm mt-2 line-clamp-1 ${headingTextClass}`}>{topic.title}</h3>
+              <p className={`text-xs mt-0.5 ${subTextClass}`}>{topic.subtitle}</p>
             </div>
-            <div className="mt-auto pt-3 border-t border-slate-50 flex flex-col gap-2">
+            <div className={`mt-auto pt-3 border-t flex flex-col gap-2 ${darkMode ? 'border-white/10' : 'border-slate-100'}`}>
               {topic.status === 'not_started' && (
-                <button onClick={() => handleVocabTopicNavigation(mode, topic.id)} className="w-full py-2.5 rounded-xl font-bold text-xs bg-slate-900 text-white hover:bg-emerald-600 transition-all">Bắt đầu học</button>
+                <button onClick={() => handleVocabTopicNavigation(mode, topic.id)} className={`w-full py-2.5 rounded-xl font-bold text-xs transition-all cursor-pointer ${darkMode ? 'bg-emerald-500 text-slate-950 hover:bg-emerald-400' : 'bg-slate-900 text-white hover:bg-emerald-600'}`}>Bắt đầu học</button>
               )}
               {topic.status === 'in_progress' && (
                 <div className="flex gap-2">
-                  <button onClick={() => handleVocabTopicNavigation(mode, topic.id, '&resume=true')} className="flex-1 py-2.5 rounded-xl font-bold text-xs bg-amber-500 text-white hover:bg-amber-600 transition-all">Tiếp tục</button>
-                  <button onClick={() => handleVocabTopicNavigation(mode, topic.id, '&restart=true')} className="flex-1 py-2.5 rounded-xl font-bold text-xs bg-slate-100 text-slate-600 hover:bg-slate-200 transition-all">Làm lại</button>
+                  <button onClick={() => handleVocabTopicNavigation(mode, topic.id, '&resume=true')} className="flex-1 py-2.5 rounded-xl font-bold text-xs bg-amber-500 text-white hover:bg-amber-600 transition-all cursor-pointer">Tiếp tục</button>
+                  <button onClick={() => handleVocabTopicNavigation(mode, topic.id, '&restart=true')} className={`flex-1 py-2.5 rounded-xl font-bold text-xs transition-all cursor-pointer ${darkMode ? 'bg-white/10 text-slate-200 hover:bg-white/20' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}>Làm lại</button>
                 </div>
               )}
               {topic.status === 'completed' && (
                 <div className="flex gap-2">
-                  <button onClick={() => openHistoryModal(`Từ vựng: ${topic.title}`, topic.subtitle, topic.targetLessonId, () => handleVocabTopicNavigation(mode, topic.id, '&restart=true'))} className="flex-1 py-2.5 rounded-xl font-bold text-xs border border-slate-200 text-slate-600 hover:bg-slate-50 transition-all">Kết quả</button>
-                  <button onClick={() => handleVocabTopicNavigation(mode, topic.id, '&restart=true')} className="flex-1 py-2.5 rounded-xl font-bold text-xs bg-emerald-600 text-white hover:bg-emerald-700 transition-all">Ôn lại</button>
+                  <button onClick={() => openHistoryModal(`Từ vựng: ${topic.title}`, topic.subtitle, topic.targetLessonId, () => handleVocabTopicNavigation(mode, topic.id, '&restart=true'))} className={`flex-1 py-2.5 rounded-xl font-bold text-xs border transition-all cursor-pointer ${darkMode ? 'border-white/15 text-slate-200 hover:bg-white/10' : 'border-slate-200 text-slate-600 hover:bg-slate-50'}`}>Kết quả</button>
+                  <button onClick={() => handleVocabTopicNavigation(mode, topic.id, '&restart=true')} className="flex-1 py-2.5 rounded-xl font-bold text-xs bg-emerald-600 text-white hover:bg-emerald-500 transition-all cursor-pointer">Ôn lại</button>
                 </div>
               )}
             </div>
@@ -613,35 +682,35 @@ export default function HomePage() {
   };
 
   const renderGrammarTopicCards = (mode) => {
-    if (loadingProgress) return <LoadingSkeleton />;
+    if (loadingProgress) return <LoadingSkeleton darkMode={darkMode} />;
     const dataList = buildDisplayData(GRAMMAR_TOPICS, `grammar_${mode}`);
 
     return (
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 mt-4 w-full">
         {dataList.map((topic) => (
-          <div key={topic.id} className="w-full min-h-[165px] rounded-2xl border border-slate-200/80 bg-white shadow-sm p-5 flex flex-col justify-between hover:border-emerald-400 hover:shadow-md transition duration-200">
+          <div key={topic.id} className={`w-full min-h-[165px] rounded-2xl border shadow-sm p-5 flex flex-col justify-between hover:shadow-md transition duration-200 ${cardSurface}`}>
             <div className="mb-3">
               <div className="flex items-center justify-between gap-2 mb-1">
-                <span className="text-[10px] font-black text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded uppercase">Bài {topic.id}</span>
+                <span className="text-[10px] font-black text-emerald-500 bg-emerald-500/15 px-2 py-0.5 rounded uppercase">Bài {topic.id}</span>
                 {renderStatusLabel(topic.status, 'lesson')}
               </div>
-              <h3 className="font-bold text-slate-800 text-sm mt-2 line-clamp-1">{topic.title}</h3>
-              <p className="text-xs text-slate-400 mt-0.5">{topic.subtitle}</p>
+              <h3 className={`font-bold text-sm mt-2 line-clamp-1 ${headingTextClass}`}>{topic.title}</h3>
+              <p className={`text-xs mt-0.5 ${subTextClass}`}>{topic.subtitle}</p>
             </div>
-            <div className="mt-auto pt-3 border-t border-slate-50 flex flex-col gap-2">
+            <div className={`mt-auto pt-3 border-t flex flex-col gap-2 ${darkMode ? 'border-white/10' : 'border-slate-100'}`}>
               {topic.status === 'not_started' && (
-                <button onClick={() => handleGrammarTopicNavigation(mode, topic.id)} className="w-full py-2.5 rounded-xl font-bold text-xs bg-slate-900 text-white hover:bg-emerald-600 transition-all">Vào học</button>
+                <button onClick={() => handleGrammarTopicNavigation(mode, topic.id)} className={`w-full py-2.5 rounded-xl font-bold text-xs transition-all cursor-pointer ${darkMode ? 'bg-emerald-500 text-slate-950 hover:bg-emerald-400' : 'bg-slate-900 text-white hover:bg-emerald-600'}`}>Vào học</button>
               )}
               {topic.status === 'in_progress' && (
                 <div className="flex gap-2">
-                  <button onClick={() => handleGrammarTopicNavigation(mode, topic.id, '&resume=true')} className="flex-1 py-2.5 rounded-xl font-bold text-xs bg-amber-500 text-white hover:bg-amber-600 transition-all">Tiếp tục</button>
-                  <button onClick={() => handleGrammarTopicNavigation(mode, topic.id, '&restart=true')} className="flex-1 py-2.5 rounded-xl font-bold text-xs bg-slate-100 text-slate-600 hover:bg-slate-200 transition-all">Học lại</button>
+                  <button onClick={() => handleGrammarTopicNavigation(mode, topic.id, '&resume=true')} className="flex-1 py-2.5 rounded-xl font-bold text-xs bg-amber-500 text-white hover:bg-amber-600 transition-all cursor-pointer">Tiếp tục</button>
+                  <button onClick={() => handleGrammarTopicNavigation(mode, topic.id, '&restart=true')} className={`flex-1 py-2.5 rounded-xl font-bold text-xs transition-all cursor-pointer ${darkMode ? 'bg-white/10 text-slate-200 hover:bg-white/20' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}>Học lại</button>
                 </div>
               )}
               {topic.status === 'completed' && (
                 <div className="flex gap-2">
-                  <button onClick={() => openHistoryModal(`Bài ${topic.id}: ${topic.title}`, topic.subtitle, topic.targetLessonId, () => handleGrammarTopicNavigation(mode, topic.id, '&restart=true'))} className="flex-1 py-2.5 rounded-xl font-bold text-xs border border-slate-200 text-slate-600 hover:bg-slate-50 transition-all">Trạng thái</button>
-                  <button onClick={() => handleGrammarTopicNavigation(mode, topic.id, '&restart=true')} className="flex-1 py-2.5 rounded-xl font-bold text-xs bg-emerald-600 text-white hover:bg-emerald-700 transition-all">Xem lại</button>
+                  <button onClick={() => openHistoryModal(`Bài ${topic.id}: ${topic.title}`, topic.subtitle, topic.targetLessonId, () => handleGrammarTopicNavigation(mode, topic.id, '&restart=true'))} className={`flex-1 py-2.5 rounded-xl font-bold text-xs border transition-all cursor-pointer ${darkMode ? 'border-white/15 text-slate-200 hover:bg-white/10' : 'border-slate-200 text-slate-600 hover:bg-slate-50'}`}>Trạng thái</button>
+                  <button onClick={() => handleGrammarTopicNavigation(mode, topic.id, '&restart=true')} className="flex-1 py-2.5 rounded-xl font-bold text-xs bg-emerald-600 text-white hover:bg-emerald-500 transition-all cursor-pointer">Xem lại</button>
                 </div>
               )}
             </div>
@@ -652,38 +721,38 @@ export default function HomePage() {
   };
 
   const renderExercisePartCards = (skillKey) => {
-    if (loadingProgress) return <LoadingSkeleton />;
+    if (loadingProgress) return <LoadingSkeleton darkMode={darkMode} />;
     const parts = EXERCISE_PARTS[skillKey] || [];
     const dataList = buildDisplayData(parts, 'exercise');
 
     return (
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-5 mt-4 w-full">
         {dataList.map((part) => (
-          <div key={part.key} className="w-full min-h-[165px] rounded-2xl border border-slate-200/80 bg-white shadow-sm p-5 flex flex-col justify-between hover:border-emerald-400 hover:shadow-md transition duration-200">
+          <div key={part.key} className={`w-full min-h-[165px] rounded-2xl border shadow-sm p-5 flex flex-col justify-between hover:shadow-md transition duration-200 ${cardSurface}`}>
             <div className="mb-3">
               <div className="flex items-center justify-between gap-2 mb-1">
-                <span className="text-[10px] font-black text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded uppercase">
+                <span className="text-[10px] font-black text-emerald-500 bg-emerald-500/15 px-2 py-0.5 rounded uppercase">
                   {skillKey === 'listening' ? 'Listening' : 'Reading'}
                 </span>
                 {part.key !== 'grammar_list' && renderStatusLabel(part.status, 'lesson')}
               </div>
-              <h3 className="font-bold text-slate-800 text-base mt-2">{part.label}</h3>
-              <p className="text-xs text-slate-400 mt-0.5">{part.detail}</p>
+              <h3 className={`font-bold text-base mt-2 ${headingTextClass}`}>{part.label}</h3>
+              <p className={`text-xs mt-0.5 ${subTextClass}`}>{part.detail}</p>
             </div>
-            <div className="mt-auto pt-3 border-t border-slate-50 flex flex-col gap-2">
+            <div className={`mt-auto pt-3 border-t flex flex-col gap-2 ${darkMode ? 'border-white/10' : 'border-slate-100'}`}>
               {part.key === 'grammar_list' ? (
-                <button onClick={() => handleExerciseNavigation(part.key)} className="w-full py-2.5 rounded-xl font-bold text-xs bg-slate-900 text-white hover:bg-emerald-600 transition-all">Mở danh sách 13 chuyên đề →</button>
+                <button onClick={() => handleExerciseNavigation(part.key)} className={`w-full py-2.5 rounded-xl font-bold text-xs transition-all cursor-pointer ${darkMode ? 'bg-emerald-500 text-slate-950 hover:bg-emerald-400' : 'bg-slate-900 text-white hover:bg-emerald-600'}`}>Mở danh sách 13 chuyên đề →</button>
               ) : part.status === 'not_started' ? (
-                <button onClick={() => handleExerciseNavigation(part.key)} className="w-full py-2.5 rounded-xl font-bold text-xs bg-slate-900 text-white hover:bg-emerald-600 transition-all">Làm bài</button>
+                <button onClick={() => handleExerciseNavigation(part.key)} className={`w-full py-2.5 rounded-xl font-bold text-xs transition-all cursor-pointer ${darkMode ? 'bg-emerald-500 text-slate-950 hover:bg-emerald-400' : 'bg-slate-900 text-white hover:bg-emerald-600'}`}>Làm bài</button>
               ) : part.status === 'in_progress' ? (
                 <div className="flex gap-2">
-                  <button onClick={() => handleExerciseNavigation(part.key, '&resume=true')} className="flex-1 py-2.5 rounded-xl font-bold text-xs bg-amber-500 text-white hover:bg-amber-600 transition-all">Tiếp tục làm</button>
-                  <button onClick={() => handleExerciseNavigation(part.key, '&restart=true')} className="flex-1 py-2.5 rounded-xl font-bold text-xs bg-slate-100 text-slate-600 hover:bg-slate-200 transition-all">Làm lại</button>
+                  <button onClick={() => handleExerciseNavigation(part.key, '&resume=true')} className="flex-1 py-2.5 rounded-xl font-bold text-xs bg-amber-500 text-white hover:bg-amber-600 transition-all cursor-pointer">Tiếp tục làm</button>
+                  <button onClick={() => handleExerciseNavigation(part.key, '&restart=true')} className={`flex-1 py-2.5 rounded-xl font-bold text-xs transition-all cursor-pointer ${darkMode ? 'bg-white/10 text-slate-200 hover:bg-white/20' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}>Làm lại</button>
                 </div>
               ) : (
                 <div className="flex gap-2">
-                  <button onClick={() => openHistoryModal(part.label, part.detail, part.targetLessonId, () => handleExerciseNavigation(part.key, '&restart=true'))} className="flex-1 py-2.5 rounded-xl font-bold text-xs border border-slate-200 text-slate-600 hover:bg-slate-50 transition-all">Kết quả</button>
-                  <button onClick={() => handleExerciseNavigation(part.key, '&restart=true')} className="flex-1 py-2.5 rounded-xl font-bold text-xs bg-emerald-600 text-white hover:bg-emerald-700 transition-all">Ôn lại</button>
+                  <button onClick={() => openHistoryModal(part.label, part.detail, part.targetLessonId, () => handleExerciseNavigation(part.key, '&restart=true'))} className={`flex-1 py-2.5 rounded-xl font-bold text-xs border transition-all cursor-pointer ${darkMode ? 'border-white/15 text-slate-200 hover:bg-white/10' : 'border-slate-200 text-slate-600 hover:bg-slate-50'}`}>Kết quả</button>
+                  <button onClick={() => handleExerciseNavigation(part.key, '&restart=true')} className="flex-1 py-2.5 rounded-xl font-bold text-xs bg-emerald-600 text-white hover:bg-emerald-500 transition-all cursor-pointer">Ôn lại</button>
                 </div>
               )}
             </div>
@@ -694,7 +763,7 @@ export default function HomePage() {
   };
 
   const renderExamTestCards = (bookKey) => {
-    if (loadingProgress) return <LoadingSkeleton />;
+    if (loadingProgress) return <LoadingSkeleton darkMode={darkMode} />;
 
     const tests = Array.from({ length: 10 }, (_, i) => ({
       id: i + 1,
@@ -706,25 +775,25 @@ export default function HomePage() {
     return (
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 mt-4 w-full">
         {dataList.map((test) => (
-          <div key={test.key} className="w-full min-h-[165px] rounded-2xl border border-slate-200/80 bg-white shadow-sm p-5 flex flex-col justify-between hover:border-emerald-400 hover:shadow-lg transition duration-200 group">
+          <div key={test.key} className={`w-full min-h-[165px] rounded-2xl border shadow-sm p-5 flex flex-col justify-between hover:shadow-lg transition duration-200 group ${cardSurface}`}>
             <div className="mb-3">
               <div className="flex justify-between items-center">
-                <span className="text-[10px] font-black bg-slate-100 text-slate-600 px-2.5 py-0.5 rounded uppercase">{bookKey}</span>
+                <span className={`text-[10px] font-black px-2.5 py-0.5 rounded uppercase ${darkMode ? 'bg-white/10 text-slate-300' : 'bg-slate-100 text-slate-600'}`}>{bookKey}</span>
                 {renderStatusLabel(test.status, 'exam')}
               </div>
-              <h3 className="font-black text-slate-800 text-base mt-2.5">Đề thi thử số {test.id}</h3>
-              <p className="text-[11px] text-slate-400 mt-0.5 font-semibold">200 câu • 120 phút • Chuẩn IIG</p>
+              <h3 className={`font-black text-base mt-2.5 ${headingTextClass}`}>Đề thi thử số {test.id}</h3>
+              <p className={`text-[11px] mt-0.5 font-semibold ${subTextClass}`}>200 câu • 120 phút • Chuẩn IIG</p>
               {test.status === 'completed' && test.progressData?.score !== undefined && (
-                <p className="text-xs font-extrabold text-emerald-600 mt-1.5">
+                <p className="text-xs font-extrabold text-emerald-500 mt-1.5">
                   Điểm lần gần nhất: {test.progressData.score}/200 câu đúng
                 </p>
               )}
             </div>
 
-            <div className="mt-auto pt-3 border-t border-slate-50">
+            <div className={`mt-auto pt-3 border-t ${darkMode ? 'border-white/10' : 'border-slate-100'}`}>
               <button
                 onClick={() => setSelectedTest({ bookKey, testId: test.id })}
-                className="w-full py-2.5 rounded-xl font-bold text-xs bg-slate-900 text-white hover:bg-emerald-600 transition-all shadow-sm active:scale-95"
+                className={`w-full py-2.5 rounded-xl font-bold text-xs transition-all shadow-sm active:scale-95 cursor-pointer ${darkMode ? 'bg-emerald-500 text-slate-950 hover:bg-emerald-400' : 'bg-slate-900 text-white hover:bg-emerald-600'}`}
               >
                 {test.status === 'completed' ? 'Thi lại đề này' : test.status === 'in_progress' ? 'Tiếp tục thi' : 'Bắt đầu làm đề'}
               </button>
@@ -796,7 +865,6 @@ export default function HomePage() {
         const circleCircumference = 2 * Math.PI * circleRadius;
         const strokeDashoffset = circleCircumference - (progressPct / 100) * circleCircumference;
 
-        // 3 Nhiệm vụ hàng ngày (Daily Quests)
         const dailyQuests = [
           {
             id: 'streak',
@@ -827,7 +895,6 @@ export default function HomePage() {
         const dailyDoneCount = dailyQuests.filter((q) => q.done).length;
         const dailyXpEarned = dailyQuests.reduce((sum, q) => sum + (q.done ? parseInt(q.reward.replace(/\D/g, '')) : 0), 0);
 
-        // Bản đồ 4 trạm chinh phục
         const roadmapStages = [
           {
             step: 'TRẠM 1',
@@ -835,7 +902,7 @@ export default function HomePage() {
             icon: '🔤',
             done: vocabDone,
             total: 91,
-            accent: 'border-emerald-200 bg-emerald-50/50 text-emerald-700',
+            accent: 'border-emerald-400/40 bg-emerald-500/15 text-emerald-500',
             bar: 'bg-emerald-500',
             onClick: () => handleMenuClick('Từ vựng'),
           },
@@ -845,7 +912,7 @@ export default function HomePage() {
             icon: '📐',
             done: grammarDone,
             total: 26,
-            accent: 'border-sky-200 bg-sky-50/50 text-sky-700',
+            accent: 'border-sky-400/40 bg-sky-500/15 text-sky-500',
             bar: 'bg-sky-500',
             onClick: () => handleMenuClick('Ngữ pháp'),
           },
@@ -855,7 +922,7 @@ export default function HomePage() {
             icon: '✍️',
             done: exerciseDone,
             total: 20,
-            accent: 'border-amber-200 bg-amber-50/50 text-amber-700',
+            accent: 'border-amber-400/40 bg-amber-500/15 text-amber-500',
             bar: 'bg-amber-500',
             onClick: () => handleMenuClick('Bài tập'),
           },
@@ -865,7 +932,7 @@ export default function HomePage() {
             icon: '🎯',
             done: examDone,
             total: 50,
-            accent: 'border-violet-200 bg-violet-50/50 text-violet-700',
+            accent: 'border-violet-400/40 bg-violet-500/15 text-violet-500',
             bar: 'bg-violet-500',
             onClick: () => handleMenuClick('Luyện đề'),
           },
@@ -879,13 +946,12 @@ export default function HomePage() {
 
         return (
           <div className="flex flex-col gap-6">
-            {/* 1. HERO COMMAND CENTER: VÒNG TRÒN MỤC TIÊU + CẤP BẬC RANK + XP */}
-            <div className="bg-slate-900 rounded-3xl p-6 md:p-8 text-white relative overflow-hidden shadow-xl border border-slate-800">
+            {/* 1. HERO COMMAND CENTER */}
+            <div className="bg-gradient-to-br from-slate-900 via-slate-900 to-emerald-950 rounded-3xl p-6 md:p-8 text-white relative overflow-hidden shadow-xl border border-white/10">
               <div className="absolute -top-24 -right-20 w-80 h-80 rounded-full bg-emerald-500/20 blur-3xl pointer-events-none" />
               <div className="absolute -bottom-24 left-10 w-72 h-72 rounded-full bg-cyan-500/15 blur-3xl pointer-events-none" />
 
               <div className="relative z-10 flex flex-col lg:flex-row items-center justify-between gap-6">
-                {/* Cột trái Hero: Lời chào + Cấp bậc + Chọn Target Band */}
                 <div className="flex-1 text-center lg:text-left">
                   <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 border border-white/15 text-xs font-extrabold mb-3">
                     <span>{rankInfo.badge}</span>
@@ -901,7 +967,7 @@ export default function HomePage() {
                     Hoàn thành thêm <strong className="text-white">{Math.max(0, rankInfo.nextTarget - totalCompleted)} bài học</strong> nữa để thăng hạng tiếp theo. Duy trì chuỗi học mỗi ngày nhé!
                   </p>
 
-                  {/* Thanh chọn nhanh Target Band */}
+                  {/* Thanh chọn nhanh Target Band (Đổi màu quầng sáng Aurora toàn trang) */}
                   <div className="mt-5 flex flex-wrap items-center justify-center lg:justify-start gap-2">
                     <span className="text-[11px] font-bold text-slate-400 uppercase mr-1">🎯 Mục tiêu của bạn:</span>
                     {TARGET_OPTIONS.map((band) => (
@@ -920,7 +986,7 @@ export default function HomePage() {
                   </div>
                 </div>
 
-                {/* Cột phải Hero: Vòng tròn tiến độ mục tiêu (Circular Gauge) + Streak */}
+                {/* Vòng tròn tiến độ mục tiêu + Streak */}
                 <div className="flex items-center gap-5 bg-white/5 border border-white/10 backdrop-blur-md p-4 sm:p-5 rounded-3xl shrink-0">
                   <div className="relative w-28 h-28 flex items-center justify-center">
                     <svg className="w-28 h-28 -rotate-90" viewBox="0 0 100 100">
@@ -966,14 +1032,14 @@ export default function HomePage() {
               </div>
             </div>
 
-            {/* 2. BẢN ĐỒ LỘ TRÌNH 4 TRẠM CHINH PHỤC (VISUAL ROADMAP) */}
-            <div className="bg-white border border-slate-200/80 rounded-3xl p-5 md:p-6 shadow-sm">
+            {/* 2. BẢN ĐỒ LỘ TRÌNH 4 TRẠM CHINH PHỤC */}
+            <div className={`border rounded-3xl p-5 md:p-6 shadow-sm transition-colors ${cardSurface}`}>
               <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
                 <div>
-                  <h3 className="text-xs font-black text-slate-800 uppercase tracking-wider">🗺️ Bản Đồ Lộ Trình 4 Chặng</h3>
-                  <p className="text-xs text-slate-400 mt-0.5">Bấm vào từng trạm để tiếp tục hành trình luyện thi</p>
+                  <h3 className={`text-xs font-black uppercase tracking-wider ${headingTextClass}`}>🗺️ Bản Đồ Lộ Trình 4 Chặng</h3>
+                  <p className={`text-xs mt-0.5 ${subTextClass}`}>Bấm vào từng trạm để tiếp tục hành trình luyện thi</p>
                 </div>
-                <span className="text-[11px] font-bold text-emerald-600 bg-emerald-50 px-3 py-1 rounded-full">
+                <span className="text-[11px] font-bold text-emerald-500 bg-emerald-500/15 px-3 py-1 rounded-full">
                   Tổng hoàn thành: {totalCompleted} bài
                 </span>
               </div>
@@ -985,7 +1051,11 @@ export default function HomePage() {
                     <button
                       key={stage.step}
                       onClick={stage.onClick}
-                      className="text-left p-4 rounded-2xl border border-slate-200/90 bg-slate-50/40 hover:bg-white hover:border-emerald-400 hover:shadow-md transition-all group flex flex-col justify-between cursor-pointer"
+                      className={`text-left p-4 rounded-2xl border transition-all group flex flex-col justify-between cursor-pointer ${
+                        darkMode
+                          ? 'border-white/10 bg-white/5 hover:bg-white/10 hover:border-emerald-400/60'
+                          : 'border-slate-200/90 bg-slate-50/60 hover:bg-white hover:border-emerald-400 hover:shadow-md'
+                      }`}
                     >
                       <div>
                         <div className="flex items-center justify-between mb-2.5">
@@ -994,16 +1064,16 @@ export default function HomePage() {
                           </span>
                           <span className="text-2xl group-hover:scale-110 transition-transform">{stage.icon}</span>
                         </div>
-                        <h4 className="font-black text-slate-800 text-sm group-hover:text-emerald-600 transition-colors">
+                        <h4 className={`font-black text-sm group-hover:text-emerald-500 transition-colors ${headingTextClass}`}>
                           {stage.title}
                         </h4>
-                        <p className="text-[11px] text-slate-500 font-semibold mt-1">
-                          Đã xong: <strong className="text-slate-800">{stage.done}</strong>/{stage.total} bài
+                        <p className={`text-[11px] font-semibold mt-1 ${subTextClass}`}>
+                          Đã xong: <strong className={headingTextClass}>{stage.done}</strong>/{stage.total} bài
                         </p>
                       </div>
 
                       <div className="mt-4">
-                        <div className="w-full h-2 bg-slate-200/80 rounded-full overflow-hidden">
+                        <div className={`w-full h-2 rounded-full overflow-hidden ${darkMode ? 'bg-white/10' : 'bg-slate-200/80'}`}>
                           <div
                             className={`h-full rounded-full transition-all duration-700 ${stage.bar}`}
                             style={{ width: `${Math.max(stagePct, stage.done > 0 ? 6 : 0)}%` }}
@@ -1016,22 +1086,19 @@ export default function HomePage() {
               </div>
             </div>
 
-            {/* 3. KHU VỰC TƯƠNG TÁC: NHIỆM VỤ HÀNG NGÀY + VÒNG QUAY NGẪU NHIÊN + BỤC VINH QUANG */}
+            {/* 3. NHIỆM VỤ HÀNG NGÀY + VÒNG QUAY NGẪU NHIÊN + BỤC VINH QUANG */}
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-              {/* CỘT TRÁI (7 PHẦN): DAILY QUESTS + RANDOM MISSION + BÀI ĐANG LÀM DỞ */}
               <div className="lg:col-span-7 flex flex-col gap-6">
-                {/* NHIỆM VỤ HÀNG NGÀY (DAILY QUESTS) */}
-                <div className="bg-white border border-slate-200/80 rounded-3xl p-5 md:p-6 shadow-sm">
+                {/* DAILY QUESTS */}
+                <div className={`border rounded-3xl p-5 md:p-6 shadow-sm transition-colors ${cardSurface}`}>
                   <div className="flex items-center justify-between gap-2 mb-4">
                     <div>
-                      <h3 className="text-xs font-black text-slate-800 uppercase tracking-wider">⚡ Nhiệm Vụ Hàng Ngày</h3>
-                      <p className="text-xs text-slate-400 mt-0.5">Hoàn thành đủ 3 nhiệm vụ để tích lũy tối đa XP</p>
+                      <h3 className={`text-xs font-black uppercase tracking-wider ${headingTextClass}`}>⚡ Nhiệm Vụ Hàng Ngày</h3>
+                      <p className={`text-xs mt-0.5 ${subTextClass}`}>Hoàn thành đủ 3 nhiệm vụ để tích lũy tối đa XP</p>
                     </div>
-                    <div className="text-right">
-                      <span className="text-xs font-black text-amber-600 bg-amber-50 border border-amber-200 px-3 py-1 rounded-full">
-                        {dailyDoneCount}/3 • {dailyXpEarned}/160 XP
-                      </span>
-                    </div>
+                    <span className="text-xs font-black text-amber-500 bg-amber-500/15 border border-amber-400/30 px-3 py-1 rounded-full">
+                      {dailyDoneCount}/3 • {dailyXpEarned}/160 XP
+                    </span>
                   </div>
 
                   <div className="space-y-3">
@@ -1040,7 +1107,11 @@ export default function HomePage() {
                         key={quest.id}
                         className={`p-3.5 rounded-2xl border flex items-center justify-between gap-3 transition ${
                           quest.done
-                            ? 'bg-emerald-50/60 border-emerald-200'
+                            ? darkMode
+                              ? 'bg-emerald-500/10 border-emerald-400/30'
+                              : 'bg-emerald-50/70 border-emerald-200'
+                            : darkMode
+                            ? 'bg-white/5 border-white/10'
                             : 'bg-slate-50/70 border-slate-200/80'
                         }`}
                       >
@@ -1049,27 +1120,29 @@ export default function HomePage() {
                             className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-black shrink-0 ${
                               quest.done
                                 ? 'bg-emerald-500 text-white'
+                                : darkMode
+                                ? 'bg-white/10 border border-white/20 text-slate-400'
                                 : 'bg-white border-2 border-slate-300 text-slate-400'
                             }`}
                           >
                             {quest.done ? '✓' : '•'}
                           </span>
                           <div className="min-w-0">
-                            <p className={`text-xs sm:text-sm font-bold truncate ${quest.done ? 'text-emerald-900 line-through opacity-80' : 'text-slate-800'}`}>
+                            <p className={`text-xs sm:text-sm font-bold truncate ${quest.done ? 'text-emerald-500 line-through opacity-80' : headingTextClass}`}>
                               {quest.title}
                             </p>
-                            <span className="text-[11px] font-extrabold text-amber-600">{quest.reward}</span>
+                            <span className="text-[11px] font-extrabold text-amber-500">{quest.reward}</span>
                           </div>
                         </div>
 
                         {quest.done ? (
-                          <span className="text-[11px] font-black text-emerald-600 bg-white px-2.5 py-1 rounded-lg border border-emerald-200 shrink-0">
+                          <span className={`text-[11px] font-black text-emerald-500 px-2.5 py-1 rounded-lg border shrink-0 ${darkMode ? 'bg-emerald-500/10 border-emerald-400/30' : 'bg-white border-emerald-200'}`}>
                             Hoàn thành
                           </span>
                         ) : (
                           <button
                             onClick={quest.onAction}
-                            className="text-xs font-black bg-slate-900 hover:bg-emerald-600 text-white px-3.5 py-2 rounded-xl transition shrink-0 cursor-pointer"
+                            className={`text-xs font-black px-3.5 py-2 rounded-xl transition shrink-0 cursor-pointer ${darkMode ? 'bg-emerald-500 text-slate-950 hover:bg-emerald-400' : 'bg-slate-900 hover:bg-emerald-600 text-white'}`}
                           >
                             {quest.actionLabel}
                           </button>
@@ -1079,8 +1152,8 @@ export default function HomePage() {
                   </div>
                 </div>
 
-                {/* VÒNG QUAY THỬ THÁCH NGẪU NHIÊN (SMART RANDOM MISSION) */}
-                <div className="bg-gradient-to-br from-slate-900 via-slate-900 to-emerald-950 rounded-3xl p-5 md:p-6 text-white shadow-lg border border-slate-800 relative overflow-hidden">
+                {/* VÒNG QUAY THỬ THÁCH NGẪU NHIÊN */}
+                <div className="bg-gradient-to-br from-slate-900 via-slate-900 to-emerald-950 rounded-3xl p-5 md:p-6 text-white shadow-lg border border-white/10 relative overflow-hidden">
                   <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
                     <div className="flex items-center gap-2">
                       <span className="text-lg">🎲</span>
@@ -1129,10 +1202,10 @@ export default function HomePage() {
 
                 {/* NHẮC NHỞ BÀI ĐANG LÀM DỞ */}
                 {recentIncomplete && (
-                  <div className="p-4 sm:p-5 rounded-2xl border border-amber-200 bg-amber-50/60 flex flex-wrap justify-between items-center gap-4">
+                  <div className={`p-4 sm:p-5 rounded-2xl border flex flex-wrap justify-between items-center gap-4 ${darkMode ? 'border-amber-400/30 bg-amber-500/10' : 'border-amber-200 bg-amber-50/80'}`}>
                     <div>
-                      <span className="text-[10px] font-black bg-amber-200/80 text-amber-900 px-2.5 py-0.5 rounded-full uppercase">⏳ Đang làm dở</span>
-                      <h4 className="font-extrabold text-slate-800 text-sm mt-1.5">{formatReadableTitle(recentIncomplete[0])}</h4>
+                      <span className="text-[10px] font-black bg-amber-500/20 text-amber-500 px-2.5 py-0.5 rounded-full uppercase">⏳ Đang làm dở</span>
+                      <h4 className={`font-extrabold text-sm mt-1.5 ${headingTextClass}`}>{formatReadableTitle(recentIncomplete[0])}</h4>
                     </div>
                     <button
                       onClick={() => handleResumeFromKey(recentIncomplete[0])}
@@ -1144,38 +1217,37 @@ export default function HomePage() {
                 )}
               </div>
 
-              {/* CỘT PHẢI (5 PHẦN): BỤC VINH QUANG TOP 1-2-3 (PODIUM LEADERBOARD) */}
-              <div className="lg:col-span-5 bg-white border border-slate-200/80 rounded-3xl p-5 md:p-6 shadow-sm flex flex-col justify-between h-fit">
+              {/* BỤC VINH QUANG TOP 1-2-3 (PODIUM LEADERBOARD) */}
+              <div className={`lg:col-span-5 border rounded-3xl p-5 md:p-6 shadow-sm flex flex-col justify-between h-fit transition-colors ${cardSurface}`}>
                 <div>
                   <div className="flex items-center justify-between mb-5">
                     <div>
-                      <h3 className="text-xs font-black text-slate-800 uppercase tracking-wider">🏆 Bục Vinh Quang Lớp Học</h3>
-                      <p className="text-[11px] text-slate-400 mt-0.5">Xếp hạng theo tổng số bài hoàn thành</p>
+                      <h3 className={`text-xs font-black uppercase tracking-wider ${headingTextClass}`}>🏆 Bục Vinh Quang Lớp Học</h3>
+                      <p className={`text-[11px] mt-0.5 ${subTextClass}`}>Xếp hạng theo tổng số bài hoàn thành</p>
                     </div>
-                    <span className="text-[10px] font-black text-amber-700 bg-amber-100 px-2.5 py-1 rounded-full">
+                    <span className="text-[10px] font-black text-amber-500 bg-amber-500/15 px-2.5 py-1 rounded-full">
                       TOP 5
                     </span>
                   </div>
 
                   {leaderboardData.length === 0 ? (
-                    <p className="text-xs text-slate-400 text-center py-8">Đang cập nhật bảng xếp hạng...</p>
+                    <p className={`text-xs text-center py-8 ${subTextClass}`}>Đang cập nhật bảng xếp hạng...</p>
                   ) : (
                     <>
-                      {/* PODIUM TOP 3 (Hạng 2 - Hạng 1 - Hạng 3) */}
-                      <div className="grid grid-cols-3 gap-2 items-end pt-4 pb-5 px-1 border-b border-slate-100">
+                      <div className={`grid grid-cols-3 gap-2 items-end pt-4 pb-5 px-1 border-b ${darkMode ? 'border-white/10' : 'border-slate-100'}`}>
                         {/* TOP 2 */}
                         {top3[1] ? (
                           <div className="flex flex-col items-center text-center">
                             <span className="text-lg mb-1">🥈</span>
-                            <div className="w-10 h-10 rounded-full bg-slate-200 text-slate-700 font-black text-xs flex items-center justify-center mb-1.5 border-2 border-slate-300">
+                            <div className={`w-10 h-10 rounded-full font-black text-xs flex items-center justify-center mb-1.5 border-2 ${darkMode ? 'bg-slate-800 text-slate-200 border-slate-600' : 'bg-slate-200 text-slate-700 border-slate-300'}`}>
                               {top3[1].name.slice(0, 2).toUpperCase()}
                             </div>
-                            <span className={`text-[11px] font-bold truncate w-full px-1 ${top3[1].name === currentUserId ? 'text-emerald-600 font-black' : 'text-slate-700'}`}>
+                            <span className={`text-[11px] font-bold truncate w-full px-1 ${top3[1].name === currentUserId ? 'text-emerald-500 font-black' : headingTextClass}`}>
                               {top3[1].name}
                             </span>
-                            <div className="w-full h-16 mt-2 rounded-t-xl bg-gradient-to-b from-slate-200 to-slate-100 border-t-2 border-slate-300 flex flex-col items-center justify-center">
-                              <span className="text-xs font-black text-slate-700">#2</span>
-                              <span className="text-[10px] font-bold text-slate-500">{top3[1].count} bài</span>
+                            <div className={`w-full h-16 mt-2 rounded-t-xl border-t-2 flex flex-col items-center justify-center ${darkMode ? 'bg-slate-800/80 border-slate-500' : 'bg-gradient-to-b from-slate-200 to-slate-100 border-slate-300'}`}>
+                              <span className={`text-xs font-black ${headingTextClass}`}>#2</span>
+                              <span className={`text-[10px] font-bold ${subTextClass}`}>{top3[1].count} bài</span>
                             </div>
                           </div>
                         ) : <div />}
@@ -1187,12 +1259,12 @@ export default function HomePage() {
                             <div className="w-12 h-12 rounded-full bg-amber-400 text-slate-950 font-black text-sm flex items-center justify-center mb-1.5 border-2 border-amber-200 shadow-md shadow-amber-400/30">
                               {top3[0].name.slice(0, 2).toUpperCase()}
                             </div>
-                            <span className={`text-xs font-black truncate w-full px-1 ${top3[0].name === currentUserId ? 'text-emerald-600' : 'text-slate-900'}`}>
+                            <span className={`text-xs font-black truncate w-full px-1 ${top3[0].name === currentUserId ? 'text-emerald-500' : headingTextClass}`}>
                               {top3[0].name}
                             </span>
-                            <div className="w-full h-24 mt-2 rounded-t-xl bg-gradient-to-b from-amber-300 to-amber-100 border-t-2 border-amber-400 flex flex-col items-center justify-center shadow-inner">
-                              <span className="text-sm font-black text-amber-900">#1</span>
-                              <span className="text-[11px] font-extrabold text-amber-800">{top3[0].count} bài</span>
+                            <div className={`w-full h-24 mt-2 rounded-t-xl border-t-2 border-amber-400 flex flex-col items-center justify-center shadow-inner ${darkMode ? 'bg-gradient-to-b from-amber-500/30 to-amber-500/10' : 'bg-gradient-to-b from-amber-300 to-amber-100'}`}>
+                              <span className={`text-sm font-black ${darkMode ? 'text-amber-300' : 'text-amber-900'}`}>#1</span>
+                              <span className={`text-[11px] font-extrabold ${darkMode ? 'text-amber-200' : 'text-amber-800'}`}>{top3[0].count} bài</span>
                             </div>
                           </div>
                         ) : <div />}
@@ -1201,21 +1273,20 @@ export default function HomePage() {
                         {top3[2] ? (
                           <div className="flex flex-col items-center text-center">
                             <span className="text-lg mb-1">🥉</span>
-                            <div className="w-10 h-10 rounded-full bg-orange-100 text-orange-800 font-black text-xs flex items-center justify-center mb-1.5 border-2 border-orange-300">
+                            <div className={`w-10 h-10 rounded-full font-black text-xs flex items-center justify-center mb-1.5 border-2 ${darkMode ? 'bg-orange-500/20 text-orange-300 border-orange-500/40' : 'bg-orange-100 text-orange-800 border-orange-300'}`}>
                               {top3[2].name.slice(0, 2).toUpperCase()}
                             </div>
-                            <span className={`text-[11px] font-bold truncate w-full px-1 ${top3[2].name === currentUserId ? 'text-emerald-600 font-black' : 'text-slate-700'}`}>
+                            <span className={`text-[11px] font-bold truncate w-full px-1 ${top3[2].name === currentUserId ? 'text-emerald-500 font-black' : headingTextClass}`}>
                               {top3[2].name}
                             </span>
-                            <div className="w-full h-12 mt-2 rounded-t-xl bg-gradient-to-b from-orange-200 to-orange-50 border-t-2 border-orange-300 flex flex-col items-center justify-center">
-                              <span className="text-xs font-black text-orange-800">#3</span>
-                              <span className="text-[10px] font-bold text-orange-700">{top3[2].count} bài</span>
+                            <div className={`w-full h-12 mt-2 rounded-t-xl border-t-2 flex flex-col items-center justify-center ${darkMode ? 'bg-orange-500/15 border-orange-500/40' : 'bg-gradient-to-b from-orange-200 to-orange-50 border-orange-300'}`}>
+                              <span className={`text-xs font-black ${darkMode ? 'text-orange-300' : 'text-orange-800'}`}>#3</span>
+                              <span className={`text-[10px] font-bold ${darkMode ? 'text-orange-200' : 'text-orange-700'}`}>{top3[2].count} bài</span>
                             </div>
                           </div>
                         ) : <div />}
                       </div>
 
-                      {/* DANH SÁCH HẠNG 4 & 5 */}
                       {restRanks.length > 0 && (
                         <div className="mt-4 space-y-2">
                           {restRanks.map((student) => {
@@ -1224,18 +1295,22 @@ export default function HomePage() {
                               <div
                                 key={student.rank}
                                 className={`flex items-center justify-between text-xs p-3 rounded-xl border ${
-                                  isMe ? 'bg-emerald-50 border-emerald-200' : 'bg-slate-50 border-slate-100'
+                                  isMe
+                                    ? 'bg-emerald-500/15 border-emerald-400/40'
+                                    : darkMode
+                                    ? 'bg-white/5 border-white/10'
+                                    : 'bg-slate-50 border-slate-100'
                                 }`}
                               >
                                 <div className="flex items-center gap-2.5 min-w-0">
-                                  <span className="w-6 h-6 rounded-full bg-slate-200 text-slate-600 font-black flex items-center justify-center text-[11px] shrink-0">
+                                  <span className={`w-6 h-6 rounded-full font-black flex items-center justify-center text-[11px] shrink-0 ${darkMode ? 'bg-white/10 text-slate-300' : 'bg-slate-200 text-slate-600'}`}>
                                     {student.rank}
                                   </span>
-                                  <span className={`truncate font-bold ${isMe ? 'text-emerald-700' : 'text-slate-700'}`}>
+                                  <span className={`truncate font-bold ${isMe ? 'text-emerald-500' : headingTextClass}`}>
                                     {student.name} {isMe && '(Bạn)'}
                                   </span>
                                 </div>
-                                <span className="font-extrabold text-slate-600 shrink-0">{student.count} bài</span>
+                                <span className={`font-extrabold shrink-0 ${subTextClass}`}>{student.count} bài</span>
                               </div>
                             );
                           })}
@@ -1245,9 +1320,9 @@ export default function HomePage() {
                   )}
                 </div>
 
-                <div className="mt-5 pt-4 border-t border-slate-100 text-center">
-                  <p className="text-[11px] text-slate-400 font-medium">
-                    Mẹo: Mỗi bài tập hoàn thành được cộng <strong className="text-emerald-600">+65 XP</strong> vào bảng xếp hạng!
+                <div className={`mt-5 pt-4 border-t text-center ${darkMode ? 'border-white/10' : 'border-slate-100'}`}>
+                  <p className={`text-[11px] font-medium ${subTextClass}`}>
+                    Mẹo: Mỗi bài tập hoàn thành được cộng <strong className="text-emerald-500">+65 XP</strong> vào bảng xếp hạng!
                   </p>
                 </div>
               </div>
@@ -1260,14 +1335,14 @@ export default function HomePage() {
         if (!grammarSubMenu) {
           return (
             <div>
-              <h2 className="text-xl font-black text-slate-800 mb-1">Ngữ pháp trọng tâm (Grammar)</h2>
-              <p className="text-slate-500 text-xs md:text-sm mb-6">Chọn hình thức tiếp cận lý thuyết 13 chuyên đề ngữ pháp TOEIC.</p>
+              <h2 className={`text-xl font-black mb-1 ${headingTextClass}`}>Ngữ pháp trọng tâm (Grammar)</h2>
+              <p className={`text-xs md:text-sm mb-6 ${subTextClass}`}>Chọn hình thức tiếp cận lý thuyết 13 chuyên đề ngữ pháp TOEIC.</p>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-5 max-w-2xl">
                 {GRAMMAR_SUBMENU.map((sub) => (
-                  <button key={sub.key} onClick={() => setGrammarSubMenu(sub.key)} className="flex flex-col items-start gap-2 p-6 rounded-2xl border border-slate-200 bg-white shadow-sm hover:border-emerald-400 hover:shadow-md transition duration-200 text-left group">
+                  <button key={sub.key} onClick={() => setGrammarSubMenu(sub.key)} className={`flex flex-col items-start gap-2 p-6 rounded-2xl border shadow-sm hover:shadow-md transition duration-200 text-left group cursor-pointer ${cardSurface}`}>
                     <span className="text-3xl group-hover:scale-110 transition-transform">{sub.icon}</span>
-                    <span className="font-bold text-slate-800 text-base mt-1">{sub.label}</span>
-                    <span className="text-xs text-slate-400">13 chủ đề từ cơ bản đến nâng cao</span>
+                    <span className={`font-bold text-base mt-1 ${headingTextClass}`}>{sub.label}</span>
+                    <span className={`text-xs ${subTextClass}`}>13 chủ đề từ cơ bản đến nâng cao</span>
                   </button>
                 ))}
               </div>
@@ -1278,12 +1353,12 @@ export default function HomePage() {
           return (
             <div>
               <div className="flex items-center gap-2 mb-2">
-                <button onClick={() => setGrammarSubMenu(null)} className="text-xs font-bold text-slate-400 hover:text-emerald-600 transition">← Quay lại Ngữ pháp</button>
-                <span className="text-xs text-slate-300">/</span>
-                <span className="text-xs font-bold text-emerald-600">{subInfo?.label}</span>
+                <button onClick={() => setGrammarSubMenu(null)} className={`text-xs font-bold hover:text-emerald-500 transition cursor-pointer ${subTextClass}`}>← Quay lại Ngữ pháp</button>
+                <span className="text-xs text-slate-400">/</span>
+                <span className="text-xs font-bold text-emerald-500">{subInfo?.label}</span>
               </div>
-              <h2 className="text-xl font-black text-slate-800 mb-1">{subInfo?.icon} {subInfo?.label}</h2>
-              <p className="text-slate-500 text-xs md:text-sm mb-4">Chọn chuyên đề bạn muốn xem bài giảng.</p>
+              <h2 className={`text-xl font-black mb-1 ${headingTextClass}`}>{subInfo?.icon} {subInfo?.label}</h2>
+              <p className={`text-xs md:text-sm mb-4 ${subTextClass}`}>Chọn chuyên đề bạn muốn xem bài giảng.</p>
               {renderGrammarTopicCards(grammarSubMenu)}
             </div>
           );
@@ -1293,14 +1368,14 @@ export default function HomePage() {
         if (!vocabSubMenu) {
           return (
             <div>
-              <h2 className="text-xl font-black text-slate-800 mb-1">Từ vựng TOEIC (Vocabulary)</h2>
-              <p className="text-slate-500 text-xs md:text-sm mb-6">Chọn phương pháp học và trò chơi tương tác để ghi nhớ từ vựng.</p>
+              <h2 className={`text-xl font-black mb-1 ${headingTextClass}`}>Từ vựng TOEIC (Vocabulary)</h2>
+              <p className={`text-xs md:text-sm mb-6 ${subTextClass}`}>Chọn phương pháp học và trò chơi tương tác để ghi nhớ từ vựng.</p>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                 {VOCAB_SUBMENU.map((sub) => (
-                  <button key={sub.key} onClick={() => setVocabSubMenu(sub.key)} className="flex flex-col items-start gap-2 p-5 rounded-2xl border border-slate-200 bg-white shadow-sm hover:border-emerald-400 hover:shadow-md transition duration-200 text-left group">
+                  <button key={sub.key} onClick={() => setVocabSubMenu(sub.key)} className={`flex flex-col items-start gap-2 p-5 rounded-2xl border shadow-sm hover:shadow-md transition duration-200 text-left group cursor-pointer ${cardSurface}`}>
                     <span className="text-2xl group-hover:scale-110 transition-transform">{sub.icon}</span>
-                    <span className="font-bold text-slate-800 text-sm mt-1">{sub.label}</span>
-                    <span className="text-xs text-slate-400">13 chủ đề thiết yếu</span>
+                    <span className={`font-bold text-sm mt-1 ${headingTextClass}`}>{sub.label}</span>
+                    <span className={`text-xs ${subTextClass}`}>13 chủ đề thiết yếu</span>
                   </button>
                 ))}
               </div>
@@ -1311,12 +1386,12 @@ export default function HomePage() {
           return (
             <div>
               <div className="flex items-center gap-2 mb-2">
-                <button onClick={() => setVocabSubMenu(null)} className="text-xs font-bold text-slate-400 hover:text-emerald-600 transition">← Quay lại Từ vựng</button>
-                <span className="text-xs text-slate-300">/</span>
-                <span className="text-xs font-bold text-emerald-600">{subInfo?.label}</span>
+                <button onClick={() => setVocabSubMenu(null)} className={`text-xs font-bold hover:text-emerald-500 transition cursor-pointer ${subTextClass}`}>← Quay lại Từ vựng</button>
+                <span className="text-xs text-slate-400">/</span>
+                <span className="text-xs font-bold text-emerald-500">{subInfo?.label}</span>
               </div>
-              <h2 className="text-xl font-black text-slate-800 mb-1">{subInfo?.icon} {subInfo?.label}</h2>
-              <p className="text-slate-500 text-xs md:text-sm mb-4">Chọn chủ đề từ vựng để bắt đầu.</p>
+              <h2 className={`text-xl font-black mb-1 ${headingTextClass}`}>{subInfo?.icon} {subInfo?.label}</h2>
+              <p className={`text-xs md:text-sm mb-4 ${subTextClass}`}>Chọn chủ đề từ vựng để bắt đầu.</p>
               {renderVocabTopicCards(vocabSubMenu)}
             </div>
           );
@@ -1326,14 +1401,14 @@ export default function HomePage() {
         if (!exerciseSkill) {
           return (
             <div>
-              <h2 className="text-xl font-black text-slate-800 mb-1">Luyện tập theo kỹ năng (Exercises)</h2>
-              <p className="text-slate-500 text-xs md:text-sm mb-6">Rèn luyện chuyên sâu từng Part của bài thi TOEIC.</p>
+              <h2 className={`text-xl font-black mb-1 ${headingTextClass}`}>Luyện tập theo kỹ năng (Exercises)</h2>
+              <p className={`text-xs md:text-sm mb-6 ${subTextClass}`}>Rèn luyện chuyên sâu từng Part của bài thi TOEIC.</p>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-5 max-w-2xl">
                 {EXERCISE_SKILLS.map((skill) => (
-                  <button key={skill.key} onClick={() => setExerciseSkill(skill.key)} className="flex flex-col items-start gap-2 p-6 rounded-2xl border border-slate-200 bg-white shadow-sm hover:border-emerald-400 hover:shadow-md transition duration-200 text-left group">
+                  <button key={skill.key} onClick={() => setExerciseSkill(skill.key)} className={`flex flex-col items-start gap-2 p-6 rounded-2xl border shadow-sm hover:shadow-md transition duration-200 text-left group cursor-pointer ${cardSurface}`}>
                     <span className="text-3xl group-hover:scale-110 transition-transform">{skill.icon}</span>
-                    <span className="font-bold text-slate-800 text-base mt-1">{skill.label}</span>
-                    <span className="text-xs text-slate-400">
+                    <span className={`font-bold text-base mt-1 ${headingTextClass}`}>{skill.label}</span>
+                    <span className={`text-xs ${subTextClass}`}>
                       {skill.key === 'listening' ? 'Nghe chép chính tả Part 1 - 4' : 'Trắc nghiệm Part 5 - 7 & Ngữ pháp'}
                     </span>
                   </button>
@@ -1346,18 +1421,18 @@ export default function HomePage() {
           return (
             <div>
               <div className="flex flex-wrap items-center gap-2 mb-2">
-                <button onClick={() => { setExerciseSkill(null); setExercisePart(null); }} className="text-xs font-bold text-slate-400 hover:text-emerald-600 transition">← Quay lại Bài tập</button>
-                <span className="text-xs text-slate-300">/</span>
-                <button onClick={() => setExercisePart(null)} className="text-xs font-bold text-emerald-600 hover:underline">{skillInfo?.label}</button>
+                <button onClick={() => { setExerciseSkill(null); setExercisePart(null); }} className={`text-xs font-bold hover:text-emerald-500 transition cursor-pointer ${subTextClass}`}>← Quay lại Bài tập</button>
+                <span className="text-xs text-slate-400">/</span>
+                <button onClick={() => setExercisePart(null)} className="text-xs font-bold text-emerald-500 hover:underline cursor-pointer">{skillInfo?.label}</button>
                 {exercisePart === 'grammar_list' && (
                   <>
-                    <span className="text-xs text-slate-300">/</span>
-                    <span className="text-xs font-bold text-emerald-700">Luyện tập Ngữ pháp</span>
+                    <span className="text-xs text-slate-400">/</span>
+                    <span className="text-xs font-bold text-emerald-500">Luyện tập Ngữ pháp</span>
                   </>
                 )}
               </div>
-              <h2 className="text-xl font-black text-slate-800 mb-1">{skillInfo?.icon} {skillInfo?.label}</h2>
-              <p className="text-slate-500 text-xs md:text-sm mb-4">Chọn phần luyện tập bạn muốn làm.</p>
+              <h2 className={`text-xl font-black mb-1 ${headingTextClass}`}>{skillInfo?.icon} {skillInfo?.label}</h2>
+              <p className={`text-xs md:text-sm mb-4 ${subTextClass}`}>Chọn phần luyện tập bạn muốn làm.</p>
               {exercisePart === 'grammar_list' ? renderGrammarExerciseCards() : renderExercisePartCards(exerciseSkill)}
             </div>
           );
@@ -1367,14 +1442,14 @@ export default function HomePage() {
         if (!examBook) {
           return (
             <div>
-              <h2 className="text-xl font-black text-slate-800 mb-1">Phòng thi thử chuẩn IIG (Full-Test)</h2>
-              <p className="text-slate-500 text-xs md:text-sm mb-6">Chọn bộ đề thi thử gồm đầy đủ 200 câu Nghe & Đọc có giải thích chi tiết.</p>
+              <h2 className={`text-xl font-black mb-1 ${headingTextClass}`}>Phòng thi thử chuẩn IIG (Full-Test)</h2>
+              <p className={`text-xs md:text-sm mb-6 ${subTextClass}`}>Chọn bộ đề thi thử gồm đầy đủ 200 câu Nghe & Đọc có giải thích chi tiết.</p>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
                 {EXAM_BOOKS.map((book) => (
-                  <button key={book.key} onClick={() => setExamBook(book.key)} className="flex flex-col items-start gap-2 p-5 rounded-2xl border border-slate-200 bg-white shadow-sm hover:border-emerald-400 hover:shadow-md transition duration-200 text-left group">
+                  <button key={book.key} onClick={() => setExamBook(book.key)} className={`flex flex-col items-start gap-2 p-5 rounded-2xl border shadow-sm hover:shadow-md transition duration-200 text-left group cursor-pointer ${cardSurface}`}>
                     <span className="text-3xl group-hover:scale-110 transition-transform">{book.icon}</span>
-                    <span className="font-black text-slate-800 text-base mt-1">{book.label}</span>
-                    <span className="text-xs text-slate-400">{book.desc}</span>
+                    <span className={`font-black text-base mt-1 ${headingTextClass}`}>{book.label}</span>
+                    <span className={`text-xs ${subTextClass}`}>{book.desc}</span>
                   </button>
                 ))}
               </div>
@@ -1385,12 +1460,12 @@ export default function HomePage() {
           return (
             <div>
               <div className="flex items-center gap-2 mb-2">
-                <button onClick={() => setExamBook(null)} className="text-xs font-bold text-slate-400 hover:text-emerald-600 transition">← Quay lại Bộ đề</button>
-                <span className="text-xs text-slate-300">/</span>
-                <span className="text-xs font-bold text-emerald-600">{bookInfo?.label}</span>
+                <button onClick={() => setExamBook(null)} className={`text-xs font-bold hover:text-emerald-500 transition cursor-pointer ${subTextClass}`}>← Quay lại Bộ đề</button>
+                <span className="text-xs text-slate-400">/</span>
+                <span className="text-xs font-bold text-emerald-500">{bookInfo?.label}</span>
               </div>
-              <h2 className="text-xl font-black text-slate-800 mb-1">{bookInfo?.icon} Bộ đề {bookInfo?.label}</h2>
-              <p className="text-slate-500 text-xs md:text-sm mb-4">Chọn đề khảo sát để vào phòng thi.</p>
+              <h2 className={`text-xl font-black mb-1 ${headingTextClass}`}>{bookInfo?.icon} Bộ đề {bookInfo?.label}</h2>
+              <p className={`text-xs md:text-sm mb-4 ${subTextClass}`}>Chọn đề khảo sát để vào phòng thi.</p>
               {renderExamTestCards(examBook)}
             </div>
           );
@@ -1401,14 +1476,89 @@ export default function HomePage() {
     }
   };
 
+  const ambientTheme = BAND_AMBIENT_THEMES[targetBand] || BAND_AMBIENT_THEMES['750+'];
+
   return (
-    <div className={`min-h-screen bg-slate-50 flex flex-col pb-16 md:pb-0 ${roboto.className}`}>
+    <div
+      onMouseMove={handleGlobalMouseMove}
+      className={`min-h-screen flex flex-col pb-16 md:pb-0 relative overflow-x-hidden transition-colors duration-500 ${
+        darkMode ? 'bg-[#060b14] text-slate-100' : 'bg-[#f4f7f9] text-slate-900'
+      } ${roboto.className}`}
+    >
+      {/* CSS Animations cho các quầng sáng Aurora & Parallax */}
+      <style jsx global>{`
+        @keyframes auroraFloat {
+          0%, 100% { transform: translate(0px, 0px) scale(1); }
+          50% { transform: translate(30px, -25px) scale(1.08); }
+        }
+        .animate-aurora {
+          animation: auroraFloat 11s ease-in-out infinite;
+        }
+        .animate-aurora-reverse {
+          animation: auroraFloat 14s ease-in-out infinite reverse;
+        }
+      `}</style>
+
+      {/* ===================================================================== */}
+      {/* LỚP NỀN ĐA TẦNG: LƯỚI TỌA ĐỘ + SPOTLIGHT + AURORA + PARALLAX ICONS    */}
+      {/* ===================================================================== */}
+      <div className="fixed inset-0 pointer-events-none z-0 overflow-hidden">
+        {/* 1. Lưới tọa độ kiến trúc */}
+        <div
+          className={`absolute inset-0 bg-[size:36px_36px] ${
+            darkMode
+              ? 'bg-[linear-gradient(to_right,rgba(255,255,255,0.035)_1px,transparent_1px),linear-gradient(to_bottom,rgba(255,255,255,0.035)_1px,transparent_1px)]'
+              : 'bg-[linear-gradient(to_right,rgba(15,23,42,0.045)_1px,transparent_1px),linear-gradient(to_bottom,rgba(15,23,42,0.045)_1px,transparent_1px)]'
+          }`}
+        />
+
+        {/* 2. Đèn pin Spotlight đi theo con trỏ chuột */}
+        <div
+          className="absolute inset-0 transition-opacity duration-300"
+          style={{
+            background: `radial-gradient(450px circle at ${mousePos.x}px ${mousePos.y}px, ${
+              darkMode ? ambientTheme.spotlightDark : ambientTheme.spotlightLight
+            }, transparent 75%)`,
+          }}
+        />
+
+        {/* 3. Quầng sáng Aurora đổi màu theo Target Band */}
+        <div
+          className={`absolute -top-24 left-1/4 w-[420px] h-[420px] rounded-full blur-3xl animate-aurora transition-colors duration-700 ${ambientTheme.orb1}`}
+        />
+        <div
+          className={`absolute bottom-0 right-10 w-[460px] h-[460px] rounded-full blur-3xl animate-aurora-reverse transition-colors duration-700 ${ambientTheme.orb2}`}
+        />
+
+        {/* 4. Các biểu tượng TOEIC bay lơ lửng có hiệu ứng Parallax theo chuột */}
+        {PARALLAX_ICONS.map((item, idx) => (
+          <div
+            key={idx}
+            style={{
+              transform: `translate3d(${mousePos.normX * item.depth}px, ${mousePos.normY * item.depth}px, 0)`,
+              transition: 'transform 0.25s ease-out',
+            }}
+            className={`hidden md:block absolute ${item.pos} ${item.size} select-none ${
+              darkMode ? 'text-white/[0.06]' : 'text-slate-900/[0.06]'
+            }`}
+          >
+            {item.label}
+          </div>
+        ))}
+      </div>
+
       {/* HEADER CỐ ĐỊNH */}
-      <header className="h-14 bg-white border-b border-slate-200/80 px-4 md:px-6 flex items-center justify-between fixed top-0 left-0 right-0 z-40 shadow-xs">
+      <header
+        className={`h-14 border-b px-4 md:px-6 flex items-center justify-between fixed top-0 left-0 right-0 z-40 backdrop-blur-xl transition-colors ${
+          darkMode
+            ? 'bg-slate-950/80 border-white/10'
+            : 'bg-white/85 border-slate-200/80 shadow-xs'
+        }`}
+      >
         <div className="flex items-center gap-3">
           <button
             onClick={() => setMobileMenuOpen(true)}
-            className="md:hidden p-2 rounded-xl text-slate-600 hover:bg-slate-100 transition"
+            className={`md:hidden p-2 rounded-xl transition ${darkMode ? 'text-slate-300 hover:bg-white/10' : 'text-slate-600 hover:bg-slate-100'}`}
             aria-label="Mở menu"
           >
             <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -1423,20 +1573,39 @@ export default function HomePage() {
             <span className="w-8 h-8 rounded-xl bg-emerald-600 text-white font-black flex items-center justify-center text-sm shadow-sm">
               TB
             </span>
-            <span className="text-slate-800 font-black text-base md:text-lg tracking-tight">
-              TOEIC <span className="text-emerald-600">Thầy Băng</span>
+            <span className={`font-black text-base md:text-lg tracking-tight ${headingTextClass}`}>
+              TOEIC <span className="text-emerald-500">Thầy Băng</span>
             </span>
           </div>
         </div>
 
-        <div className="flex items-center gap-3">
-          <div className="hidden sm:flex items-center gap-2 bg-slate-100 px-3 py-1.5 rounded-full">
+        <div className="flex items-center gap-2.5 sm:gap-3">
+          {/* NÚT CHUYỂN NHANH CHẾ ĐỘ SÁNG / ĐẤU TRƯỜNG ĐÊM */}
+          <button
+            onClick={handleToggleDarkMode}
+            title={darkMode ? 'Chuyển sang giao diện Ban ngày' : 'Chuyển sang Đấu trường Đêm'}
+            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-extrabold border transition cursor-pointer ${
+              darkMode
+                ? 'bg-white/10 border-white/15 text-amber-300 hover:bg-white/15'
+                : 'bg-slate-100 border-slate-200 text-slate-700 hover:bg-slate-200/70'
+            }`}
+          >
+            <span>{darkMode ? '☀️' : '🌙'}</span>
+            <span className="hidden sm:inline">{darkMode ? 'Ban ngày' : 'Đấu trường Đêm'}</span>
+          </button>
+
+          <div className={`hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-full ${darkMode ? 'bg-white/10' : 'bg-slate-100'}`}>
             <span className="w-2 h-2 rounded-full bg-emerald-500"></span>
-            <span className="text-slate-700 text-xs font-bold">{isMounted ? currentUserId : 'Học viên'}</span>
+            <span className={`text-xs font-bold ${darkMode ? 'text-slate-200' : 'text-slate-700'}`}>{isMounted ? currentUserId : 'Học viên'}</span>
           </div>
+
           <button
             onClick={handleLogout}
-            className="bg-slate-100 hover:bg-rose-50 hover:text-rose-600 text-slate-600 font-bold text-xs px-3.5 py-2 rounded-xl transition duration-200 cursor-pointer"
+            className={`font-bold text-xs px-3.5 py-2 rounded-xl transition duration-200 cursor-pointer ${
+              darkMode
+                ? 'bg-white/10 text-slate-300 hover:bg-rose-500/20 hover:text-rose-300'
+                : 'bg-slate-100 hover:bg-rose-50 hover:text-rose-600 text-slate-600'
+            }`}
           >
             Đăng xuất
           </button>
@@ -1446,11 +1615,11 @@ export default function HomePage() {
       {/* DRAWER MENU CHO ĐIỆN THOẠI */}
       {mobileMenuOpen && (
         <div className="fixed inset-0 z-50 md:hidden flex">
-          <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-xs" onClick={() => setMobileMenuOpen(false)} />
-          <div className="relative w-72 max-w-[80vw] bg-white h-full shadow-2xl flex flex-col p-5 z-10 overflow-y-auto">
-            <div className="flex items-center justify-between pb-4 border-b border-slate-100 mb-4">
-              <span className="font-black text-slate-800 text-base">TOEIC <span className="text-emerald-600">Thầy Băng</span></span>
-              <button onClick={() => setMobileMenuOpen(false)} className="w-8 h-8 rounded-full bg-slate-100 text-slate-500 flex items-center justify-center">✕</button>
+          <div className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs" onClick={() => setMobileMenuOpen(false)} />
+          <div className={`relative w-72 max-w-[80vw] h-full shadow-2xl flex flex-col p-5 z-10 overflow-y-auto ${darkMode ? 'bg-slate-900 text-white' : 'bg-white text-slate-800'}`}>
+            <div className={`flex items-center justify-between pb-4 border-b mb-4 ${darkMode ? 'border-white/10' : 'border-slate-100'}`}>
+              <span className="font-black text-base">TOEIC <span className="text-emerald-500">Thầy Băng</span></span>
+              <button onClick={() => setMobileMenuOpen(false)} className={`w-8 h-8 rounded-full flex items-center justify-center ${darkMode ? 'bg-white/10 text-slate-300' : 'bg-slate-100 text-slate-500'}`}>✕</button>
             </div>
             <div className="flex flex-col gap-1.5">
               {MENU_CONFIG.map((item) => (
@@ -1460,6 +1629,8 @@ export default function HomePage() {
                   className={`flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-bold transition ${
                     activeMenu === item.key
                       ? 'bg-emerald-600 text-white shadow-sm'
+                      : darkMode
+                      ? 'text-slate-300 hover:bg-white/10'
                       : 'text-slate-600 hover:bg-slate-100'
                   }`}
                 >
@@ -1472,18 +1643,26 @@ export default function HomePage() {
         </div>
       )}
 
-      <div className="flex flex-1 pt-14">
+      <div className="flex flex-1 pt-14 relative z-10">
         {/* SIDEBAR DESKTOP */}
-        <aside className="w-56 bg-white border-r border-slate-200/80 flex-col py-5 px-3 gap-1 fixed left-0 top-14 bottom-0 overflow-y-auto hidden md:flex">
+        <aside
+          className={`w-56 border-r flex-col py-5 px-3 gap-1 fixed left-0 top-14 bottom-0 overflow-y-auto hidden md:flex backdrop-blur-xl transition-colors ${
+            darkMode
+              ? 'bg-slate-950/75 border-white/10'
+              : 'bg-white/80 border-slate-200/80'
+          }`}
+        >
           {MENU_CONFIG.map((item) => {
             const isActive = activeMenu === item.key;
             return (
               <div key={item.key}>
                 <button
                   onClick={() => handleMenuClick(item.key)}
-                  className={`text-left w-full px-3.5 py-2.5 rounded-xl text-xs font-bold transition duration-150 flex items-center gap-2.5 ${
+                  className={`text-left w-full px-3.5 py-2.5 rounded-xl text-xs font-bold transition duration-150 flex items-center gap-2.5 cursor-pointer ${
                     isActive
                       ? 'bg-emerald-600 text-white shadow-sm shadow-emerald-600/20'
+                      : darkMode
+                      ? 'text-slate-300 hover:bg-white/10'
                       : 'text-slate-600 hover:bg-slate-100'
                   }`}
                 >
@@ -1492,13 +1671,17 @@ export default function HomePage() {
                 </button>
 
                 {item.key === 'Ngữ pháp' && isActive && (
-                  <div className="mt-1 ml-3 pl-2 border-l-2 border-emerald-100 flex flex-col gap-0.5">
+                  <div className={`mt-1 ml-3 pl-2 border-l-2 flex flex-col gap-0.5 ${darkMode ? 'border-emerald-500/30' : 'border-emerald-100'}`}>
                     {GRAMMAR_SUBMENU.map((sub) => (
                       <button
                         key={sub.key}
                         onClick={() => setGrammarSubMenu(sub.key)}
-                        className={`text-left w-full px-3 py-2 rounded-lg text-xs transition flex items-center gap-1.5 ${
-                          grammarSubMenu === sub.key ? 'bg-emerald-50 text-emerald-700 font-bold' : 'text-slate-500 hover:bg-slate-50'
+                        className={`text-left w-full px-3 py-2 rounded-lg text-xs transition flex items-center gap-1.5 cursor-pointer ${
+                          grammarSubMenu === sub.key
+                            ? 'bg-emerald-500/15 text-emerald-500 font-bold'
+                            : darkMode
+                            ? 'text-slate-400 hover:bg-white/5'
+                            : 'text-slate-500 hover:bg-slate-50'
                         }`}
                       >
                         <span>{sub.icon}</span>
@@ -1509,13 +1692,17 @@ export default function HomePage() {
                 )}
 
                 {item.key === 'Từ vựng' && isActive && (
-                  <div className="mt-1 ml-3 pl-2 border-l-2 border-emerald-100 flex flex-col gap-0.5">
+                  <div className={`mt-1 ml-3 pl-2 border-l-2 flex flex-col gap-0.5 ${darkMode ? 'border-emerald-500/30' : 'border-emerald-100'}`}>
                     {VOCAB_SUBMENU.map((sub) => (
                       <button
                         key={sub.key}
                         onClick={() => setVocabSubMenu(sub.key)}
-                        className={`text-left w-full px-3 py-2 rounded-lg text-xs transition flex items-center gap-1.5 ${
-                          vocabSubMenu === sub.key ? 'bg-emerald-50 text-emerald-700 font-bold' : 'text-slate-500 hover:bg-slate-50'
+                        className={`text-left w-full px-3 py-2 rounded-lg text-xs transition flex items-center gap-1.5 cursor-pointer ${
+                          vocabSubMenu === sub.key
+                            ? 'bg-emerald-500/15 text-emerald-500 font-bold'
+                            : darkMode
+                            ? 'text-slate-400 hover:bg-white/5'
+                            : 'text-slate-500 hover:bg-slate-50'
                         }`}
                       >
                         <span>{sub.icon}</span>
@@ -1526,26 +1713,34 @@ export default function HomePage() {
                 )}
 
                 {item.key === 'Bài tập' && isActive && (
-                  <div className="mt-1 ml-3 pl-2 border-l-2 border-emerald-100 flex flex-col gap-0.5">
+                  <div className={`mt-1 ml-3 pl-2 border-l-2 flex flex-col gap-0.5 ${darkMode ? 'border-emerald-500/30' : 'border-emerald-100'}`}>
                     {EXERCISE_SKILLS.map((skill) => (
                       <div key={skill.key} className="flex flex-col">
                         <button
                           onClick={() => { setExerciseSkill(skill.key); setExercisePart(null); }}
-                          className={`text-left w-full px-3 py-2 rounded-lg text-xs transition flex items-center gap-1.5 ${
-                            exerciseSkill === skill.key ? 'bg-emerald-50 text-emerald-700 font-bold' : 'text-slate-500 hover:bg-slate-50'
+                          className={`text-left w-full px-3 py-2 rounded-lg text-xs transition flex items-center gap-1.5 cursor-pointer ${
+                            exerciseSkill === skill.key
+                              ? 'bg-emerald-500/15 text-emerald-500 font-bold'
+                              : darkMode
+                              ? 'text-slate-400 hover:bg-white/5'
+                              : 'text-slate-500 hover:bg-slate-50'
                           }`}
                         >
                           <span>{skill.icon}</span>
                           <span>{skill.label}</span>
                         </button>
                         {exerciseSkill === skill.key && (
-                          <div className="mt-0.5 ml-3 pl-2 border-l border-slate-200 flex flex-col gap-0.5">
+                          <div className={`mt-0.5 ml-3 pl-2 border-l flex flex-col gap-0.5 ${darkMode ? 'border-white/10' : 'border-slate-200'}`}>
                             {EXERCISE_PARTS[skill.key].map((part) => (
                               <button
                                 key={part.key}
                                 onClick={() => { setExercisePart(part.key); handleExerciseNavigation(part.key); }}
-                                className={`text-left w-full py-1.5 px-2 rounded-md text-[11px] transition line-clamp-1 ${
-                                  exercisePart === part.key ? 'text-emerald-700 font-bold bg-emerald-50/50' : 'text-slate-400 hover:text-slate-700'
+                                className={`text-left w-full py-1.5 px-2 rounded-md text-[11px] transition line-clamp-1 cursor-pointer ${
+                                  exercisePart === part.key
+                                    ? 'text-emerald-500 font-bold bg-emerald-500/10'
+                                    : darkMode
+                                    ? 'text-slate-500 hover:text-slate-200'
+                                    : 'text-slate-400 hover:text-slate-700'
                                 }`}
                               >
                                 {part.key === 'grammar_list' ? 'Ngữ pháp (13 bài)' : `Part ${part.key.split('_p')[1]?.toUpperCase()}`}
@@ -1559,13 +1754,17 @@ export default function HomePage() {
                 )}
 
                 {item.key === 'Luyện đề' && isActive && (
-                  <div className="mt-1 ml-3 pl-2 border-l-2 border-emerald-100 flex flex-col gap-0.5">
+                  <div className={`mt-1 ml-3 pl-2 border-l-2 flex flex-col gap-0.5 ${darkMode ? 'border-emerald-500/30' : 'border-emerald-100'}`}>
                     {EXAM_BOOKS.map((book) => (
                       <button
                         key={book.key}
                         onClick={() => setExamBook(book.key)}
-                        className={`text-left w-full px-3 py-2 rounded-lg text-xs transition flex items-center gap-1.5 ${
-                          examBook === book.key ? 'bg-emerald-50 text-emerald-700 font-bold' : 'text-slate-500 hover:bg-slate-50'
+                        className={`text-left w-full px-3 py-2 rounded-lg text-xs transition flex items-center gap-1.5 cursor-pointer ${
+                          examBook === book.key
+                            ? 'bg-emerald-500/15 text-emerald-500 font-bold'
+                            : darkMode
+                            ? 'text-slate-400 hover:bg-white/5'
+                            : 'text-slate-500 hover:bg-slate-50'
                         }`}
                       >
                         <span>{book.icon}</span>
@@ -1583,10 +1782,10 @@ export default function HomePage() {
         <main className="flex-1 p-4 md:p-8 ml-0 md:ml-56 w-full overflow-x-hidden">
           <div className="max-w-5xl mx-auto">
             {/* BREADCRUMB */}
-            <div className="flex items-center flex-wrap gap-1.5 text-[11px] text-slate-400 mb-4 font-bold">
-              <span onClick={() => handleMenuClick('Tổng quan')} className="cursor-pointer hover:text-emerald-600">Trang chủ</span>
+            <div className={`flex items-center flex-wrap gap-1.5 text-[11px] mb-4 font-bold ${subTextClass}`}>
+              <span onClick={() => handleMenuClick('Tổng quan')} className="cursor-pointer hover:text-emerald-500">Trang chủ</span>
               <span>/</span>
-              <span className="text-emerald-600">{activeMenu}</span>
+              <span className="text-emerald-500">{activeMenu}</span>
               {grammarSubMenu && activeMenu === 'Ngữ pháp' && <><span>/</span><span>{GRAMMAR_SUBMENU.find(s => s.key === grammarSubMenu)?.label}</span></>}
               {vocabSubMenu && activeMenu === 'Từ vựng' && <><span>/</span><span>{VOCAB_SUBMENU.find(s => s.key === vocabSubMenu)?.label}</span></>}
               {exerciseSkill && activeMenu === 'Bài tập' && <><span>/</span><span>{EXERCISE_SKILLS.find(s => s.key === exerciseSkill)?.label}</span></>}
@@ -1599,7 +1798,11 @@ export default function HomePage() {
       </div>
 
       {/* BOTTOM NAVIGATION BAR CHO MOBILE */}
-      <nav className="md:hidden fixed bottom-0 left-0 right-0 bg-white border-t border-slate-200 flex justify-around items-center py-1.5 z-40 shadow-lg">
+      <nav
+        className={`md:hidden fixed bottom-0 left-0 right-0 border-t flex justify-around items-center py-1.5 z-40 shadow-lg backdrop-blur-xl ${
+          darkMode ? 'bg-slate-950/90 border-white/10' : 'bg-white/95 border-slate-200'
+        }`}
+      >
         {MENU_CONFIG.map((item) => {
           const isActive = activeMenu === item.key;
           return (
@@ -1607,7 +1810,7 @@ export default function HomePage() {
               key={item.key}
               onClick={() => handleMenuClick(item.key)}
               className={`flex flex-col items-center justify-center py-1 px-2 rounded-xl transition ${
-                isActive ? 'text-emerald-600 font-black' : 'text-slate-400 font-medium'
+                isActive ? 'text-emerald-500 font-black' : 'text-slate-400 font-medium'
               }`}
             >
               <span className="text-lg leading-none mb-1">{item.icon}</span>
@@ -1624,16 +1827,21 @@ export default function HomePage() {
   );
 }
 
-function LoadingSkeleton() {
+function LoadingSkeleton({ darkMode }) {
   return (
     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 mt-4">
       {[1, 2, 3, 4, 5, 6].map((n) => (
-        <div key={n} className="h-40 rounded-2xl bg-white border border-slate-100 p-5 animate-pulse flex flex-col justify-between">
+        <div
+          key={n}
+          className={`h-40 rounded-2xl border p-5 animate-pulse flex flex-col justify-between ${
+            darkMode ? 'bg-slate-900/60 border-white/10' : 'bg-white/80 border-slate-100'
+          }`}
+        >
           <div className="space-y-2">
-            <div className="h-4 w-20 bg-slate-100 rounded"></div>
-            <div className="h-4 w-3/4 bg-slate-100 rounded"></div>
+            <div className={`h-4 w-20 rounded ${darkMode ? 'bg-white/10' : 'bg-slate-100'}`}></div>
+            <div className={`h-4 w-3/4 rounded ${darkMode ? 'bg-white/10' : 'bg-slate-100'}`}></div>
           </div>
-          <div className="h-9 w-full bg-slate-100 rounded-xl"></div>
+          <div className={`h-9 w-full rounded-xl ${darkMode ? 'bg-white/10' : 'bg-slate-100'}`}></div>
         </div>
       ))}
     </div>
