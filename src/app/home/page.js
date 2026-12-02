@@ -45,6 +45,7 @@ const GRAMMAR_STAGES = [
     title: 'Xây Gốc Từ Loại & Thì Động Từ',
     desc: 'Nắm vững cấu trúc từ và cách chia thì chuẩn xác — chiếm 40% số câu ngữ pháp Part 5.',
     accent: 'text-emerald-500 bg-emerald-500/15 border-emerald-400/30',
+    glowRgb: '16, 185, 129',
     ids: [1, 2, 3, 4],
   },
   {
@@ -53,6 +54,7 @@ const GRAMMAR_STAGES = [
     title: 'Biến Đổi Câu & Mệnh Đề Phức',
     desc: 'Làm chủ câu bị động, tường thuật, điều kiện và mệnh đề quan hệ rút gọn.',
     accent: 'text-sky-500 bg-sky-500/15 border-sky-400/30',
+    glowRgb: '56, 189, 248',
     ids: [5, 6, 7, 8],
   },
   {
@@ -61,24 +63,116 @@ const GRAMMAR_STAGES = [
     title: 'Liên Kết Câu & Bẫy Chuyên Sâu',
     desc: 'Xử lý gọn các câu bẫy giới từ, liên từ, hòa hợp chủ vị và cấu trúc so sánh.',
     accent: 'text-violet-500 bg-violet-500/15 border-violet-400/30',
+    glowRgb: '167, 139, 250',
     ids: [9, 10, 11, 12, 13],
   },
 ];
 
 const GRAMMAR_TOPICS = [
-  { id: 1, title: 'Từ loại', subtitle: 'Parts of Speech' },
-  { id: 2, title: 'Từ hạn định & Mạo từ', subtitle: 'Determiners & Articles' },
-  { id: 3, title: 'Các Thì', subtitle: 'Tenses' },
-  { id: 4, title: 'Đại từ', subtitle: 'Pronouns' },
-  { id: 5, title: 'Câu bị động', subtitle: 'Passive Voice' },
-  { id: 6, title: 'Câu tường thuật', subtitle: 'Reported Speech' },
-  { id: 7, title: 'Câu điều kiện', subtitle: 'Conditional Sentences' },
-  { id: 8, title: 'Mệnh đề quan hệ', subtitle: 'Relative Clauses' },
-  { id: 9, title: 'Giới từ', subtitle: 'Prepositions' },
-  { id: 10, title: 'Liên từ', subtitle: 'Conjunctions' },
-  { id: 11, title: 'Cấu tạo câu', subtitle: 'Sentence Structures' },
-  { id: 12, title: 'Hòa hợp chủ vị', subtitle: 'Subject-Verb Agreement' },
-  { id: 13, title: 'Các loại so sánh', subtitle: 'Comparisons' },
+  {
+    id: 1,
+    title: 'Từ loại',
+    subtitle: 'Parts of Speech',
+    icon: '🧩',
+    freq: '~7 câu/đề',
+    formula: 'a/an/the + Adv + Adj + Noun',
+  },
+  {
+    id: 2,
+    title: 'Từ hạn định & Mạo từ',
+    subtitle: 'Determiners & Articles',
+    icon: '🏷️',
+    freq: '~3 câu/đề',
+    formula: 'Each / Every + N(ít) ≠ Many + N(nhiều)',
+  },
+  {
+    id: 3,
+    title: 'Các Thì',
+    subtitle: 'Tenses',
+    icon: '⏳',
+    freq: '~4 câu/đề',
+    formula: 'have/has + V3/ed (since, recently...)',
+  },
+  {
+    id: 4,
+    title: 'Đại từ',
+    subtitle: 'Pronouns',
+    icon: '🪪',
+    freq: '~3 câu/đề',
+    formula: 'Possessive Adj + N ≠ Possessive Pronoun',
+  },
+  {
+    id: 5,
+    title: 'Câu bị động',
+    subtitle: 'Passive Voice',
+    icon: '🔄',
+    freq: '~4 câu/đề',
+    formula: 'S(vật) + be + V3/ed (+ giới từ)',
+  },
+  {
+    id: 6,
+    title: 'Câu tường thuật',
+    subtitle: 'Reported Speech',
+    icon: '💬',
+    freq: '~2 câu/đề',
+    formula: 'inform/notify + O + that/to V',
+  },
+  {
+    id: 7,
+    title: 'Câu điều kiện',
+    subtitle: 'Conditional Sentences',
+    icon: '🔀',
+    freq: '~2 câu/đề',
+    formula: 'Should + S + V0, S + will + V0',
+  },
+  {
+    id: 8,
+    title: 'Mệnh đề quan hệ',
+    subtitle: 'Relative Clauses',
+    icon: '🔗',
+    freq: '~3 câu/đề',
+    formula: 'Who + V | Whom + S + V | Whose + N',
+  },
+  {
+    id: 9,
+    title: 'Giới từ',
+    subtitle: 'Prepositions',
+    icon: '🧭',
+    freq: '~5 câu/đề',
+    formula: 'prior to / in charge of + N / V-ing',
+  },
+  {
+    id: 10,
+    title: 'Liên từ',
+    subtitle: 'Conjunctions',
+    icon: '🌉',
+    freq: '~5 câu/đề',
+    formula: 'Although + S + V ≠ Despite + N/V-ing',
+  },
+  {
+    id: 11,
+    title: 'Cấu tạo câu',
+    subtitle: 'Sentence Structures',
+    icon: '🏗️',
+    freq: '~3 câu/đề',
+    formula: '1 câu đơn = 1 V chính • Song song A & B',
+  },
+  {
+    id: 12,
+    title: 'Hòa hợp chủ vị',
+    subtitle: 'Subject-Verb Agreement',
+    icon: '⚖️',
+    freq: '~2 câu/đề',
+    formula: 'The number of + N(nhiều) + V(ít)',
+  },
+  {
+    id: 13,
+    title: 'Các loại so sánh',
+    subtitle: 'Comparisons',
+    icon: '📊',
+    freq: '~2 câu/đề',
+    formula: 'much / far + more Adj / Adj-er + than',
+  },
 ];
 
 const EXERCISE_SKILLS = [
@@ -164,13 +258,234 @@ const PARALLAX_ICONS = [
   { label: 'ETS', pos: 'top-24 left-[58%]', depth: 16, size: 'text-sm font-black tracking-widest' },
 ];
 
+// COMPONENT THẺ BÀI KỸ NĂNG NGỮ PHÁP 3D (RPG SKILL CARD)
+function GrammarSkillCard({
+  topic,
+  stageGlowRgb,
+  darkMode,
+  onOpenVideo,
+  onOpenSlide,
+  onOpenPractice,
+}) {
+  const cardRef = useRef(null);
+  const [tilt, setTilt] = useState({ rotateX: 0, rotateY: 0, glowX: 50, glowY: 50, hovered: false });
+
+  // Tính Độ tinh thông (Mastery 0% -> 100%)
+  const masteryPct =
+    (topic.videoStatus === 'completed' ? 30 : topic.videoStatus === 'in_progress' ? 10 : 0) +
+    (topic.slideStatus === 'completed' ? 30 : topic.slideStatus === 'in_progress' ? 10 : 0) +
+    (topic.practiceStatus === 'completed' ? 40 : topic.practiceStatus === 'in_progress' ? 15 : 0);
+
+  const isMastered = masteryPct === 100;
+
+  const handleMouseMove = (e) => {
+    if (!cardRef.current) return;
+    const rect = cardRef.current.getBoundingClientRect();
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
+    const centerX = rect.width / 2;
+    const centerY = rect.height / 2;
+
+    const rotateX = ((y - centerY) / centerY) * -5;
+    const rotateY = ((x - centerX) / centerX) * 5;
+    const glowX = (x / rect.width) * 100;
+    const glowY = (y / rect.height) * 100;
+
+    setTilt({ rotateX, rotateY, glowX, glowY, hovered: true });
+  };
+
+  const handleMouseLeave = () => {
+    setTilt({ rotateX: 0, rotateY: 0, glowX: 50, glowY: 50, hovered: false });
+  };
+
+  const formattedNum = String(topic.id).padStart(2, '0');
+
+  return (
+    <div
+      ref={cardRef}
+      onMouseMove={handleMouseMove}
+      onMouseLeave={handleMouseLeave}
+      style={{
+        transform: `perspective(900px) rotateX(${tilt.rotateX}deg) rotateY(${tilt.rotateY}deg)`,
+        transition: tilt.hovered ? 'transform 0.1s ease-out' : 'transform 0.35s ease-out',
+      }}
+      className={`relative rounded-3xl border p-5 overflow-hidden flex flex-col justify-between gap-4 shadow-md transition-colors duration-300 group ${
+        isMastered
+          ? darkMode
+            ? 'bg-gradient-to-br from-slate-900/90 via-slate-900/80 to-amber-950/40 border-amber-400/50 shadow-amber-500/10'
+            : 'bg-gradient-to-br from-white via-amber-50/40 to-emerald-50/50 border-amber-400/70 shadow-amber-200/40'
+          : darkMode
+          ? 'bg-slate-900/75 border-white/10 hover:border-emerald-400/50 backdrop-blur-xl'
+          : 'bg-white/90 border-slate-200/90 hover:border-emerald-400 backdrop-blur-md'
+      }`}
+    >
+      {/* Vệt sáng phản chiếu theo con trỏ chuột */}
+      <div
+        className="pointer-events-none absolute inset-0 transition-opacity duration-300"
+        style={{
+          opacity: tilt.hovered ? 1 : 0,
+          background: `radial-gradient(280px circle at ${tilt.glowX}% ${tilt.glowY}%, rgba(${
+            isMastered ? '251, 191, 36' : stageGlowRgb
+          }, 0.18), transparent 70%)`,
+        }}
+      />
+
+      {/* Watermark số thứ tự khổng lồ ở góc phải */}
+      <span
+        className={`pointer-events-none absolute -right-2 -top-4 text-7xl font-black tracking-tighter select-none transition-transform duration-300 group-hover:scale-110 ${
+          isMastered
+            ? darkMode
+              ? 'text-amber-400/[0.08]'
+              : 'text-amber-500/[0.10]'
+            : darkMode
+            ? 'text-white/[0.04]'
+            : 'text-slate-900/[0.045]'
+        }`}
+      >
+        {formattedNum}
+      </span>
+
+      {/* PHẦN TRÊN: ICON ĐẶC TRƯNG + TIÊU ĐỀ + TẦN SUẤT THI */}
+      <div className="relative z-10">
+        <div className="flex items-start justify-between gap-3 mb-3">
+          <div className="flex items-center gap-3">
+            <div
+              className={`w-11 h-11 rounded-2xl flex items-center justify-center text-xl shadow-inner border shrink-0 transition-transform duration-300 group-hover:scale-110 ${
+                isMastered
+                  ? 'bg-amber-400/20 border-amber-400/40'
+                  : darkMode
+                  ? 'bg-white/5 border-white/10'
+                  : 'bg-slate-100/90 border-slate-200/80'
+              }`}
+            >
+              {topic.icon}
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <span className="text-[10px] font-black uppercase tracking-widest text-emerald-500">
+                  MODULE {formattedNum}
+                </span>
+                <span
+                  className={`text-[10px] font-extrabold px-2 py-0.5 rounded-md ${
+                    darkMode ? 'bg-white/10 text-slate-300' : 'bg-slate-100 text-slate-600'
+                  }`}
+                >
+                  {topic.freq}
+                </span>
+              </div>
+              <h4
+                className={`font-black text-base mt-0.5 leading-snug ${
+                  darkMode ? 'text-white' : 'text-slate-800'
+                }`}
+              >
+                {topic.title}
+              </h4>
+              <p className={`text-xs font-medium ${darkMode ? 'text-slate-400' : 'text-slate-500'}`}>
+                {topic.subtitle}
+              </p>
+            </div>
+          </div>
+
+          {isMastered && (
+            <span className="shrink-0 text-[10px] font-black uppercase px-2.5 py-1 rounded-full bg-amber-400/20 text-amber-400 border border-amber-400/40">
+              👑 Mastered
+            </span>
+          )}
+        </div>
+
+        {/* KHUNG CÔNG THỨC NHÁ HÀNG (FORMULA PREVIEW PILL) */}
+        <div
+          className={`mt-2 px-3 py-2 rounded-xl border font-mono text-[11px] font-bold flex items-center justify-between gap-2 ${
+            darkMode
+              ? 'bg-slate-950/70 border-white/10 text-emerald-300'
+              : 'bg-slate-50 border-slate-200/80 text-emerald-700'
+          }`}
+        >
+          <span className="truncate">{topic.formula}</span>
+          <span className="text-[9px] uppercase tracking-wider opacity-60 shrink-0">Key</span>
+        </div>
+
+        {/* THANH ĐO ĐỘ TINH THÔNG (MASTERY BAR 0% -> 100%) */}
+        <div className="mt-3.5">
+          <div className="flex items-center justify-between text-[11px] font-extrabold mb-1">
+            <span className={darkMode ? 'text-slate-400' : 'text-slate-500'}>Độ tinh thông</span>
+            <span className={isMastered ? 'text-amber-400' : 'text-emerald-500'}>
+              {masteryPct}%
+            </span>
+          </div>
+          <div
+            className={`w-full h-1.5 rounded-full overflow-hidden ${
+              darkMode ? 'bg-white/10' : 'bg-slate-200/80'
+            }`}
+          >
+            <div
+              className={`h-full rounded-full transition-all duration-700 ${
+                isMastered
+                  ? 'bg-gradient-to-r from-amber-400 via-yellow-300 to-emerald-400'
+                  : 'bg-gradient-to-r from-emerald-500 to-cyan-400'
+              }`}
+              style={{ width: `${Math.max(masteryPct, masteryPct > 0 ? 8 : 0)}%` }}
+            />
+          </div>
+        </div>
+      </div>
+
+      {/* PHẦN DƯỚI: 3 NÚT HÀNH ĐỘNG TRỰC TIẾP */}
+      <div
+        className={`relative z-10 pt-3 border-t grid grid-cols-3 gap-2 ${
+          darkMode ? 'border-white/10' : 'border-slate-100'
+        }`}
+      >
+        <button
+          onClick={onOpenVideo}
+          className={`py-2 px-2 rounded-xl font-extrabold text-xs transition flex items-center justify-center gap-1 cursor-pointer ${
+            topic.videoStatus === 'completed'
+              ? 'bg-emerald-500/15 text-emerald-500 border border-emerald-400/30 hover:bg-emerald-500 hover:text-slate-950'
+              : darkMode
+              ? 'bg-white/10 text-slate-100 hover:bg-emerald-500 hover:text-slate-950'
+              : 'bg-slate-100 text-slate-700 hover:bg-emerald-600 hover:text-white'
+          }`}
+        >
+          <span>{topic.videoStatus === 'completed' ? '✓' : '📺'}</span>
+          <span>Video</span>
+        </button>
+
+        <button
+          onClick={onOpenSlide}
+          className={`py-2 px-2 rounded-xl font-extrabold text-xs transition flex items-center justify-center gap-1 cursor-pointer ${
+            topic.slideStatus === 'completed'
+              ? 'bg-sky-500/15 text-sky-400 border border-sky-400/30 hover:bg-sky-500 hover:text-slate-950'
+              : darkMode
+              ? 'bg-white/10 text-slate-100 hover:bg-sky-500 hover:text-slate-950'
+              : 'bg-slate-100 text-slate-700 hover:bg-sky-600 hover:text-white'
+          }`}
+        >
+          <span>{topic.slideStatus === 'completed' ? '✓' : '📊'}</span>
+          <span>Slide</span>
+        </button>
+
+        <button
+          onClick={onOpenPractice}
+          className={`py-2 px-2 rounded-xl font-black text-xs shadow-xs transition flex items-center justify-center gap-1 cursor-pointer ${
+            topic.practiceStatus === 'completed'
+              ? 'bg-gradient-to-r from-amber-400 to-yellow-300 text-slate-950 hover:brightness-110'
+              : 'bg-gradient-to-r from-emerald-500 to-teal-500 text-slate-950 hover:brightness-110'
+          }`}
+        >
+          <span>{topic.practiceStatus === 'completed' ? '✓' : '⚡'}</span>
+          <span>Sinh tồn</span>
+        </button>
+      </div>
+    </div>
+  );
+}
+
 export default function HomePage() {
   const router = useRouter();
   const [activeMenu, setActiveMenu] = useState('Tổng quan');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
 
-  // Quick Search (Command Bar)
   const [searchQuery, setSearchQuery] = useState('');
   const [searchOpen, setSearchOpen] = useState(false);
   const searchInputRef = useRef(null);
@@ -235,7 +550,6 @@ export default function HomePage() {
     }
   }, [router]);
 
-  // Phím tắt Ctrl + K / Cmd + K để mở thanh tìm kiếm nhanh trên Header
   useEffect(() => {
     const handleKeyDown = (e) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
@@ -575,7 +889,6 @@ export default function HomePage() {
     router.push(`/exam?book=${bookKey}&test=${testId}&mode=${mode}`);
   };
 
-  // --- DANH MỤC TÌM KIẾM NHANH TRÊN HEADER ---
   const searchableItems = useMemo(() => {
     const list = [];
 
@@ -583,9 +896,9 @@ export default function HomePage() {
       list.push({
         id: `g_${g.id}`,
         tag: 'Ngữ pháp',
-        icon: '📐',
+        icon: g.icon,
         title: `Bài ${g.id}: ${g.title}`,
-        sub: `${g.subtitle} • Xem Video / Slide`,
+        sub: `${g.subtitle} • ${g.formula}`,
         onSelect: () => handleGrammarTopicNavigation('video', g.id),
       });
     });
@@ -690,7 +1003,7 @@ export default function HomePage() {
         pool.push({
           category: 'Ngữ pháp Sinh tồn',
           badgeColor: 'bg-violet-500/20 text-violet-300 border-violet-400/30',
-          icon: '⚡',
+          icon: g.icon,
           title: `Chuyên đề ${g.id}: ${g.title}`,
           desc: `${g.subtitle} • Đấu trường thời gian +80 XP`,
           action: () => handleNavigation('grammar_practice', g.id),
@@ -829,7 +1142,6 @@ export default function HomePage() {
   const subTextClass = darkMode ? 'text-slate-400' : 'text-slate-500';
   const headingTextClass = darkMode ? 'text-white' : 'text-slate-800';
 
-  // --- TÍNH TOÁN CẤP BẬC, XP & CHỈ SỐ CHUNG ---
   const getStudentRankInfo = (completedCount, streak) => {
     const totalXP = completedCount * 65 + streak * 20;
     if (completedCount >= 30) {
@@ -1087,92 +1399,15 @@ export default function HomePage() {
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {stageTopics.map((topic) => (
-                  <div
+                  <GrammarSkillCard
                     key={topic.id}
-                    className={`rounded-2xl border p-5 shadow-sm hover:shadow-md transition-all flex flex-col justify-between gap-4 ${cardSurface}`}
-                  >
-                    <div>
-                      <div className="flex items-center justify-between gap-2 mb-2">
-                        <span className="text-[11px] font-black text-emerald-500 bg-emerald-500/15 px-2.5 py-0.5 rounded-lg uppercase">
-                          Bài {topic.id}
-                        </span>
-                        {renderStatusLabel(topic.overallStatus, 'lesson')}
-                      </div>
-
-                      <h4 className={`font-black text-base ${headingTextClass}`}>{topic.title}</h4>
-                      <p className={`text-xs font-medium mt-0.5 ${subTextClass}`}>{topic.subtitle}</p>
-
-                      <div className="flex flex-wrap items-center gap-2 mt-3">
-                        <span
-                          className={`text-[10px] font-bold px-2 py-0.5 rounded-md border ${
-                            topic.videoStatus === 'completed'
-                              ? 'bg-emerald-500/15 text-emerald-500 border-emerald-400/30'
-                              : darkMode
-                              ? 'bg-white/5 text-slate-400 border-white/10'
-                              : 'bg-slate-50 text-slate-500 border-slate-200'
-                          }`}
-                        >
-                          {topic.videoStatus === 'completed' ? '✓ Video' : '• Video'}
-                        </span>
-                        <span
-                          className={`text-[10px] font-bold px-2 py-0.5 rounded-md border ${
-                            topic.slideStatus === 'completed'
-                              ? 'bg-emerald-500/15 text-emerald-500 border-emerald-400/30'
-                              : darkMode
-                              ? 'bg-white/5 text-slate-400 border-white/10'
-                              : 'bg-slate-50 text-slate-500 border-slate-200'
-                          }`}
-                        >
-                          {topic.slideStatus === 'completed' ? '✓ Slide' : '• Slide'}
-                        </span>
-                        <span
-                          className={`text-[10px] font-bold px-2 py-0.5 rounded-md border ${
-                            topic.practiceStatus === 'completed'
-                              ? 'bg-amber-500/15 text-amber-500 border-amber-400/30'
-                              : darkMode
-                              ? 'bg-white/5 text-slate-400 border-white/10'
-                              : 'bg-slate-50 text-slate-500 border-slate-200'
-                          }`}
-                        >
-                          {topic.practiceStatus === 'completed' ? '✓ Sinh tồn' : '• Sinh tồn'}
-                        </span>
-                      </div>
-                    </div>
-
-                    <div className={`pt-3 border-t grid grid-cols-3 gap-2 ${darkMode ? 'border-white/10' : 'border-slate-100'}`}>
-                      <button
-                        onClick={() => handleGrammarTopicNavigation('video', topic.id)}
-                        className={`py-2 px-2 rounded-xl font-extrabold text-xs transition flex items-center justify-center gap-1 cursor-pointer ${
-                          darkMode
-                            ? 'bg-white/10 text-slate-100 hover:bg-emerald-500 hover:text-slate-950'
-                            : 'bg-slate-100 text-slate-700 hover:bg-emerald-600 hover:text-white'
-                        }`}
-                      >
-                        <span>📺</span>
-                        <span>Video</span>
-                      </button>
-
-                      <button
-                        onClick={() => handleGrammarTopicNavigation('slide', topic.id)}
-                        className={`py-2 px-2 rounded-xl font-extrabold text-xs transition flex items-center justify-center gap-1 cursor-pointer ${
-                          darkMode
-                            ? 'bg-white/10 text-slate-100 hover:bg-sky-500 hover:text-slate-950'
-                            : 'bg-slate-100 text-slate-700 hover:bg-sky-600 hover:text-white'
-                        }`}
-                      >
-                        <span>📊</span>
-                        <span>Slide</span>
-                      </button>
-
-                      <button
-                        onClick={() => handleNavigation('grammar_practice', topic.id)}
-                        className="py-2 px-2 rounded-xl font-black text-xs bg-gradient-to-r from-emerald-500 to-teal-500 text-slate-950 hover:brightness-110 shadow-xs transition flex items-center justify-center gap-1 cursor-pointer"
-                      >
-                        <span>⚡</span>
-                        <span>Luyện tập</span>
-                      </button>
-                    </div>
-                  </div>
+                    topic={topic}
+                    stageGlowRgb={stage.glowRgb}
+                    darkMode={darkMode}
+                    onOpenVideo={() => handleGrammarTopicNavigation('video', topic.id)}
+                    onOpenSlide={() => handleGrammarTopicNavigation('slide', topic.id)}
+                    onOpenPractice={() => handleNavigation('grammar_practice', topic.id)}
+                  />
                 ))}
               </div>
             </section>
@@ -2005,9 +2240,7 @@ export default function HomePage() {
         className="hidden md:block fixed inset-0 pointer-events-none z-30"
       />
 
-      {/* ===================================================================== */}
-      {/* FLOATING GLASS COMMAND HEADER (THANH TRÊN DẠNG KÍNH NỔI)              */}
-      {/* ===================================================================== */}
+      {/* FLOATING GLASS COMMAND HEADER */}
       <header className="fixed top-3 left-3 right-3 md:left-4 md:right-4 z-40">
         <div
           className={`h-14 rounded-2xl border px-3.5 md:px-5 flex items-center justify-between gap-3 backdrop-blur-2xl shadow-lg transition-all ${
@@ -2016,7 +2249,6 @@ export default function HomePage() {
               : 'bg-white/85 border-slate-200/90 shadow-slate-200/50'
           }`}
         >
-          {/* CỤM TRÁI: NÚT MOBILE + LOGO THƯƠNG HIỆU PHÁT SÁNG */}
           <div className="flex items-center gap-2.5 shrink-0">
             <button
               onClick={() => setMobileMenuOpen(true)}
@@ -2049,7 +2281,6 @@ export default function HomePage() {
             </div>
           </div>
 
-          {/* CỤM GIỮA: THANH TÌM KIẾM NHANH BÀI HỌC (COMMAND SEARCH CTRL + K) */}
           <div ref={searchContainerRef} className="relative flex-1 max-w-md mx-2 hidden sm:block">
             <div
               onClick={() => {
@@ -2103,7 +2334,6 @@ export default function HomePage() {
               )}
             </div>
 
-            {/* DROPDOWN KẾT QUẢ TÌM KIẾM NHANH */}
             {searchOpen && (
               <div
                 className={`absolute left-0 right-0 mt-2 rounded-2xl border shadow-2xl overflow-hidden z-50 backdrop-blur-2xl ${
@@ -2153,9 +2383,7 @@ export default function HomePage() {
             )}
           </div>
 
-          {/* CỤM PHẢI: CHỈ SỐ SỐNG (STREAK / XP) + SÁNG/ĐÊM + USER */}
           <div className="flex items-center gap-2 shrink-0">
-            {/* Cụm Streak & XP Live */}
             <div
               className={`hidden xl:flex items-center gap-2 px-3 py-1 rounded-xl border text-[11px] font-black ${
                 darkMode
@@ -2170,7 +2398,6 @@ export default function HomePage() {
               <span className="text-cyan-500">🎯 {targetBand}</span>
             </div>
 
-            {/* Nút Sáng / Đêm */}
             <button
               onClick={handleToggleDarkMode}
               title={darkMode ? 'Chuyển sang giao diện Ban ngày' : 'Chuyển sang Đấu trường Đêm'}
@@ -2184,7 +2411,6 @@ export default function HomePage() {
               <span className="hidden lg:inline">{darkMode ? 'Ban ngày' : 'Đêm'}</span>
             </button>
 
-            {/* Badge tên học viên */}
             <div className={`hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-xl border ${darkMode ? 'bg-white/5 border-white/10' : 'bg-slate-100/80 border-slate-200/70'}`}>
               <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
               <span className={`text-xs font-extrabold max-w-[90px] truncate ${darkMode ? 'text-slate-200' : 'text-slate-700'}`}>
@@ -2192,7 +2418,6 @@ export default function HomePage() {
               </span>
             </div>
 
-            {/* Nút Đăng xuất */}
             <button
               onClick={handleLogout}
               title="Đăng xuất"
@@ -2238,7 +2463,6 @@ export default function HomePage() {
               </div>
             </div>
 
-            {/* Mini Profile trên Mobile Drawer */}
             <div className={`mt-6 p-4 rounded-2xl border ${darkMode ? 'bg-white/5 border-white/10' : 'bg-slate-50 border-slate-200/80'}`}>
               <div className="flex items-center gap-2.5 mb-2">
                 <span className="text-xl">{globalRankInfo.badge}</span>
@@ -2263,9 +2487,7 @@ export default function HomePage() {
       )}
 
       <div className="flex flex-1 pt-20 relative z-10">
-        {/* ===================================================================== */}
-        {/* FLOATING GLASS SIDEBAR (ĐẢO KÍNH NỔI BÊN TRÁI + MINI PROFILE)         */}
-        {/* ===================================================================== */}
+        {/* FLOATING GLASS SIDEBAR */}
         <aside
           className={`fixed left-4 top-20 bottom-4 z-30 hidden md:flex flex-col justify-between rounded-3xl border backdrop-blur-2xl shadow-xl transition-all duration-300 ${
             sidebarCollapsed ? 'w-[76px] px-2.5 py-4' : 'w-60 px-3.5 py-4'
@@ -2275,7 +2497,6 @@ export default function HomePage() {
               : 'bg-white/85 border-slate-200/90 shadow-slate-200/60'
           }`}
         >
-          {/* PHẦN TRÊN: NÚT THU GỌN + DANH SÁCH MENU */}
           <div className="flex flex-col gap-1.5 overflow-y-auto pr-0.5">
             <div className={`flex items-center ${sidebarCollapsed ? 'justify-center' : 'justify-between px-2'} mb-2`}>
               {!sidebarCollapsed && (
@@ -2322,7 +2543,6 @@ export default function HomePage() {
                     )}
                   </button>
 
-                  {/* Menu con chỉ hiện khi Sidebar đang mở rộng */}
                   {!sidebarCollapsed && item.key === 'Ngữ pháp' && isActive && (
                     <div className={`mt-1 ml-3 pl-2 border-l-2 flex flex-col gap-0.5 ${darkMode ? 'border-emerald-500/30' : 'border-emerald-200'}`}>
                       {GRAMMAR_STAGES.map((st, idx) => (
@@ -2430,7 +2650,6 @@ export default function HomePage() {
             })}
           </div>
 
-          {/* PHẦN ĐÁY SIDEBAR: THẺ MINI PROFILE & NÚT CHIẾN NHANH */}
           {sidebarCollapsed ? (
             <div className="flex flex-col items-center gap-2.5 pt-3 border-t border-slate-500/15">
               <div
@@ -2472,7 +2691,6 @@ export default function HomePage() {
                 </div>
               </div>
 
-              {/* Thanh tiến độ thăng hạng mini */}
               <div className="mb-3">
                 <div className="flex justify-between text-[10px] font-bold mb-1">
                   <span className={subTextClass}>Cấp tiếp theo</span>
@@ -2503,7 +2721,7 @@ export default function HomePage() {
           )}
         </aside>
 
-        {/* MAIN CONTENT (TỰ ĐỘNG CO GIÃN THEO TRẠNG THÁI THU GỌN SIDEBAR) */}
+        {/* MAIN CONTENT */}
         <main
           className={`flex-1 p-4 md:p-8 ml-0 transition-all duration-300 w-full overflow-x-hidden ${
             sidebarCollapsed ? 'md:ml-[96px]' : 'md:ml-[264px]'
