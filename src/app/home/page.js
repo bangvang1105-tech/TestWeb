@@ -95,6 +95,8 @@ const MENU_CONFIG = [
   { key: 'Luyện đề', icon: '🎯' },
 ];
 
+const TARGET_OPTIONS = ['600+', '750+', '850+', '990'];
+
 export default function HomePage() {
   const router = useRouter();
   const [activeMenu, setActiveMenu] = useState('Tổng quan');
@@ -113,6 +115,11 @@ export default function HomePage() {
   const [loadingProgress, setLoadingProgress] = useState(true);
   const [userStreak, setUserStreak] = useState(1);
   const [leaderboardData, setLeaderboardData] = useState([]);
+  const [targetBand, setTargetBand] = useState('750+');
+
+  // State cho Vòng quay nhiệm vụ ngẫu nhiên
+  const [randomMission, setRandomMission] = useState(null);
+  const [isSpinningMission, setIsSpinningMission] = useState(false);
 
   const [currentUserId, setCurrentUserId] = useState('');
   const [isMounted, setIsMounted] = useState(false);
@@ -120,6 +127,9 @@ export default function HomePage() {
   useEffect(() => {
     setIsMounted(true);
     const storedId = localStorage.getItem('userId');
+    const savedBand = localStorage.getItem('targetBand');
+    if (savedBand) setTargetBand(savedBand);
+
     if (!storedId) {
       router.push('/');
     } else {
@@ -192,6 +202,20 @@ export default function HomePage() {
     initializeDashboardData();
   }, [activeMenu, currentUserId]);
 
+  // Khởi tạo sẵn 1 nhiệm vụ ngẫu nhiên sau khi tải xong progress
+  useEffect(() => {
+    if (!loadingProgress && !randomMission) {
+      pickRandomMission(false);
+    }
+  }, [loadingProgress]);
+
+  const handleChangeTargetBand = (newBand) => {
+    setTargetBand(newBand);
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('targetBand', newBand);
+    }
+  };
+
   const handleLogout = () => {
     if (typeof window !== 'undefined') localStorage.removeItem('userId');
     router.push('/');
@@ -209,7 +233,7 @@ export default function HomePage() {
     if (item !== 'Luyện đề') setExamBook(null);
   };
 
-  // --- CÁC HÀM ĐIỀU HƯỚNG CHUẨN XÁC (ĐÃ FIX LỖI 404) ---
+  // --- CÁC HÀM ĐIỀU HƯỚNG ---
   const handleNavigation = (type, id, params = '') => {
     if (type === 'grammar_practice') {
       router.push(`/exercise?part=${type}_${id}${params}`);
@@ -236,24 +260,109 @@ export default function HomePage() {
     router.push(`/exam?book=${bookKey}&test=${testId}&mode=${mode}`);
   };
 
-  // Tự động phân giải key bài học dở để điều hướng về đúng trang
   const handleResumeFromKey = (progressKey) => {
     if (progressKey.startsWith('vocab_')) {
-      const parts = progressKey.split('_'); // vocab_{mode}_{topicId}
+      const parts = progressKey.split('_');
       router.push(`/vocabulary?mode=${parts[1]}&topic=${parts[2]}&resume=true`);
     } else if (progressKey.startsWith('grammar_')) {
-      const parts = progressKey.split('_'); // grammar_{mode}_{topicId}
+      const parts = progressKey.split('_');
       router.push(`/grammar?mode=${parts[1]}&topic=${parts[2]}&resume=true`);
     } else if (progressKey.startsWith('exercise_')) {
       const partKey = progressKey.replace('exercise_', '');
       router.push(`/exercise?part=${partKey}&resume=true`);
     } else if (progressKey.startsWith('exam_')) {
-      const parts = progressKey.split('_'); // exam_{book}_test_{id}
+      const parts = progressKey.split('_');
       setSelectedTest({ bookKey: parts[1], testId: parts[3] });
     }
   };
 
-  // Mở Modal Lịch sử chi tiết thay vì nhảy sang trang /history chưa có
+  // --- VÒNG QUAY NHIỆM VỤ NGẪU NHIÊN (SMART RANDOM MISSION) ---
+  const pickRandomMission = (withAnimation = true) => {
+    const pool = [];
+
+    // 1. Gom các bài Từ vựng chưa xong
+    VOCAB_TOPICS.forEach((t) => {
+      const modes = [
+        { key: 'flashcard', label: 'Flashcards' },
+        { key: 'quiz', label: 'Trắc nghiệm' },
+        { key: 'invaders', label: 'Vượt chướng ngại vật' },
+      ];
+      modes.forEach((m) => {
+        const id = `vocab_${m.key}_${t.id}`;
+        if (userProgress[id]?.status !== 'completed') {
+          pool.push({
+            category: 'Từ vựng',
+            badgeColor: 'bg-emerald-500/20 text-emerald-300 border-emerald-400/30',
+            icon: '🔤',
+            title: `${m.label}: ${t.title}`,
+            desc: `Chủ đề ${t.id} (${t.subtitle}) • +50 XP`,
+            action: () => handleVocabTopicNavigation(m.key, t.id),
+          });
+        }
+      });
+    });
+
+    // 2. Gom các bài Ngữ pháp sinh tồn chưa xong
+    GRAMMAR_TOPICS.forEach((g) => {
+      const id = `exercise_grammar_practice_${g.id}`;
+      if (userProgress[id]?.status !== 'completed') {
+        pool.push({
+          category: 'Ngữ pháp Sinh tồn',
+          badgeColor: 'bg-violet-500/20 text-violet-300 border-violet-400/30',
+          icon: '⚡',
+          title: `Chuyên đề ${g.id}: ${g.title}`,
+          desc: `${g.subtitle} • Đấu trường thời gian +80 XP`,
+          action: () => handleNavigation('grammar_practice', g.id),
+        });
+      }
+    });
+
+    // 3. Gom các bài Luyện Part chưa xong
+    [...EXERCISE_PARTS.listening, ...EXERCISE_PARTS.reading]
+      .filter((p) => p.key !== 'grammar_list')
+      .forEach((p) => {
+        const id = `exercise_${p.key}`;
+        if (userProgress[id]?.status !== 'completed') {
+          pool.push({
+            category: 'Luyện kỹ năng',
+            badgeColor: 'bg-sky-500/20 text-sky-300 border-sky-400/30',
+            icon: '🎧',
+            title: p.label,
+            desc: `${p.detail} • +80 XP`,
+            action: () => handleExerciseNavigation(p.key),
+          });
+        }
+      });
+
+    if (pool.length === 0) {
+      setRandomMission({
+        category: 'Đỉnh cao',
+        badgeColor: 'bg-amber-500/20 text-amber-300 border-amber-400/30',
+        icon: '🏆',
+        title: 'Chinh phục Full-Test ETS 2026',
+        desc: 'Bạn đã hoàn thành hầu hết bài lẻ! Hãy thử sức đề 200 câu.',
+        action: () => setSelectedTest({ bookKey: 'ets2026', testId: 1 }),
+      });
+      return;
+    }
+
+    if (withAnimation) {
+      setIsSpinningMission(true);
+      let ticks = 0;
+      const interval = setInterval(() => {
+        const temp = pool[Math.floor(Math.random() * pool.length)];
+        setRandomMission(temp);
+        ticks++;
+        if (ticks >= 8) {
+          clearInterval(interval);
+          setIsSpinningMission(false);
+        }
+      }, 90);
+    } else {
+      setRandomMission(pool[Math.floor(Math.random() * pool.length)]);
+    }
+  };
+
   const openHistoryModal = (title, subtitle, progressKey, onRetry) => {
     const record = userProgress[progressKey] || {};
     setHistoryModalData({
@@ -626,227 +735,520 @@ export default function HomePage() {
     );
   };
 
-  // --- TÍNH TOÁN THỐNG KÊ CHO BIỂU ĐỒ TỔNG QUAN ---
-  const computeCategoryStats = () => {
-    const entries = Object.entries(userProgress);
-    const countDone = (prefix) => entries.filter(([k, v]) => k.startsWith(prefix) && v.status === 'completed').length;
-
-    const grammarDone = countDone('grammar_');
-    const vocabDone = countDone('vocab_');
-    const exerciseDone = countDone('exercise_');
-    const examDone = countDone('exam_');
-
-    return [
-      { label: 'Ngữ pháp', done: grammarDone, total: 26, color: 'bg-sky-500', text: 'text-sky-600' },
-      { label: 'Từ vựng', done: vocabDone, total: 91, color: 'bg-emerald-500', text: 'text-emerald-600' },
-      { label: 'Bài tập Part', done: exerciseDone, total: 20, color: 'bg-amber-500', text: 'text-amber-600' },
-      { label: 'Full Test', done: examDone, total: 50, color: 'bg-violet-500', text: 'text-violet-600' },
-    ];
+  // --- TÍNH TOÁN CẤP BẬC, XP & LỘ TRÌNH 4 TRẠM ---
+  const getStudentRankInfo = (completedCount, streak) => {
+    const totalXP = completedCount * 65 + streak * 20;
+    if (completedCount >= 30) {
+      return {
+        title: 'Huyền Thoại 990',
+        badge: '👑',
+        color: 'text-amber-300',
+        ringColor: '#fbbf24',
+        nextTarget: 50,
+        xp: totalXP,
+      };
+    }
+    if (completedCount >= 16) {
+      return {
+        title: 'Cao Thủ Vàng',
+        badge: '🥇',
+        color: 'text-yellow-300',
+        ringColor: '#facc15',
+        nextTarget: 30,
+        xp: totalXP,
+      };
+    }
+    if (completedCount >= 6) {
+      return {
+        title: 'Chiến Binh Bạc',
+        badge: '⚔️',
+        color: 'text-cyan-300',
+        ringColor: '#38bdf8',
+        nextTarget: 16,
+        xp: totalXP,
+      };
+    }
+    return {
+      title: 'Tân Binh Khởi Hành',
+      badge: '🌱',
+      color: 'text-emerald-300',
+      ringColor: '#34d399',
+      nextTarget: 6,
+      xp: totalXP,
+    };
   };
 
   const renderContent = () => {
     switch (activeMenu) {
       case 'Tổng quan': {
-        const completedLessons = Object.values(userProgress).filter(p => p.status === 'completed');
-        const totalCompleted = completedLessons.length;
+        const entries = Object.entries(userProgress);
+        const completedEntries = entries.filter(([_, p]) => p.status === 'completed');
+        const totalCompleted = completedEntries.length;
 
-        let averageScorePct = 0;
-        if (totalCompleted > 0) {
-          const totalPct = completedLessons.reduce((acc, curr) => {
-            const totalQ = curr.totalQuestions || 10;
-            return acc + Math.min(100, ((curr.score || 0) / totalQ) * 100);
-          }, 0);
-          averageScorePct = Math.round(totalPct / totalCompleted);
-        }
+        const vocabDone = completedEntries.filter(([k]) => k.startsWith('vocab_')).length;
+        const grammarDone = completedEntries.filter(([k]) => k.startsWith('grammar_')).length;
+        const exerciseDone = completedEntries.filter(([k]) => k.startsWith('exercise_')).length;
+        const examDone = completedEntries.filter(([k]) => k.startsWith('exam_')).length;
 
-        const inProgressLessons = Object.entries(userProgress).filter(([_, p]) => p.status === 'in_progress');
+        const rankInfo = getStudentRankInfo(totalCompleted, userStreak);
+        const progressPct = Math.min(100, Math.round((totalCompleted / rankInfo.nextTarget) * 100));
+        const circleRadius = 42;
+        const circleCircumference = 2 * Math.PI * circleRadius;
+        const strokeDashoffset = circleCircumference - (progressPct / 100) * circleCircumference;
+
+        // 3 Nhiệm vụ hàng ngày (Daily Quests)
+        const dailyQuests = [
+          {
+            id: 'streak',
+            title: 'Điểm danh giữ lửa Streak hôm nay',
+            reward: '+30 XP',
+            done: userStreak >= 1,
+            actionLabel: 'Đã nhận',
+            onAction: null,
+          },
+          {
+            id: 'vocab',
+            title: 'Hoàn thành ít nhất 1 chủ đề Từ vựng',
+            reward: '+50 XP',
+            done: vocabDone >= 1,
+            actionLabel: 'Học ngay →',
+            onAction: () => handleMenuClick('Từ vựng'),
+          },
+          {
+            id: 'skill',
+            title: 'Chinh phục 1 bài Luyện Part hoặc Ngữ pháp',
+            reward: '+80 XP',
+            done: exerciseDone >= 1,
+            actionLabel: 'Chiến luôn →',
+            onAction: () => handleMenuClick('Bài tập'),
+          },
+        ];
+
+        const dailyDoneCount = dailyQuests.filter((q) => q.done).length;
+        const dailyXpEarned = dailyQuests.reduce((sum, q) => sum + (q.done ? parseInt(q.reward.replace(/\D/g, '')) : 0), 0);
+
+        // Bản đồ 4 trạm chinh phục
+        const roadmapStages = [
+          {
+            step: 'TRẠM 1',
+            title: 'Từ vựng cốt lõi',
+            icon: '🔤',
+            done: vocabDone,
+            total: 91,
+            accent: 'border-emerald-200 bg-emerald-50/50 text-emerald-700',
+            bar: 'bg-emerald-500',
+            onClick: () => handleMenuClick('Từ vựng'),
+          },
+          {
+            step: 'TRẠM 2',
+            title: 'Ngữ pháp trọng tâm',
+            icon: '📐',
+            done: grammarDone,
+            total: 26,
+            accent: 'border-sky-200 bg-sky-50/50 text-sky-700',
+            bar: 'bg-sky-500',
+            onClick: () => handleMenuClick('Ngữ pháp'),
+          },
+          {
+            step: 'TRẠM 3',
+            title: 'Luyện phản xạ Part',
+            icon: '✍️',
+            done: exerciseDone,
+            total: 20,
+            accent: 'border-amber-200 bg-amber-50/50 text-amber-700',
+            bar: 'bg-amber-500',
+            onClick: () => handleMenuClick('Bài tập'),
+          },
+          {
+            step: 'TRẠM 4',
+            title: 'Đấu trường Full-Test',
+            icon: '🎯',
+            done: examDone,
+            total: 50,
+            accent: 'border-violet-200 bg-violet-50/50 text-violet-700',
+            bar: 'bg-violet-500',
+            onClick: () => handleMenuClick('Luyện đề'),
+          },
+        ];
+
+        const inProgressLessons = entries.filter(([_, p]) => p.status === 'in_progress');
         const recentIncomplete = inProgressLessons[0];
-        const categoryStats = computeCategoryStats();
+
+        const top3 = leaderboardData.slice(0, 3);
+        const restRanks = leaderboardData.slice(3, 5);
 
         return (
           <div className="flex flex-col gap-6">
-            {/* BANNER CHÀO MỪNG */}
-            <div className="bg-gradient-to-br from-emerald-600 via-emerald-500 to-teal-600 rounded-2xl p-6 md:p-8 text-white flex flex-wrap justify-between items-center gap-5 shadow-lg shadow-emerald-600/15 relative overflow-hidden">
-              <div className="absolute w-56 h-56 rounded-full bg-white/10 -top-16 -right-10 pointer-events-none"></div>
-              <div className="absolute w-32 h-32 rounded-full bg-black/5 -bottom-10 left-1/3 pointer-events-none"></div>
-              <div className="z-10">
-                <span className="inline-block text-[10px] font-black uppercase tracking-widest bg-white/20 px-3 py-1 rounded-full mb-2">
-                  Lộ trình 990 TOEIC
-                </span>
-                <h2 className="text-xl md:text-2xl font-black tracking-tight">
-                  Chào {isMounted && currentUserId ? currentUserId : 'Học viên'}! 👋
-                </h2>
-                <p className="text-xs md:text-sm mt-1.5 text-emerald-50 font-medium max-w-xl leading-relaxed">
-                  Mỗi ngày một bước tiến nhỏ. Hãy duy trì chuỗi học tập để bứt phá điểm số cùng Thầy Băng nhé!
-                </p>
-              </div>
-              <div className="bg-white/15 backdrop-blur-md px-4 py-2.5 rounded-2xl text-xs font-extrabold border border-white/25 shadow-sm z-10 flex items-center gap-2">
-                <span className="text-base">🔥</span>
-                <div>
-                  <div className="text-[10px] text-emerald-100 uppercase">Chuỗi học tập</div>
-                  <div className="text-sm font-black">{userStreak} ngày liên tục</div>
-                </div>
-              </div>
-            </div>
+            {/* 1. HERO COMMAND CENTER: VÒNG TRÒN MỤC TIÊU + CẤP BẬC RANK + XP */}
+            <div className="bg-slate-900 rounded-3xl p-6 md:p-8 text-white relative overflow-hidden shadow-xl border border-slate-800">
+              <div className="absolute -top-24 -right-20 w-80 h-80 rounded-full bg-emerald-500/20 blur-3xl pointer-events-none" />
+              <div className="absolute -bottom-24 left-10 w-72 h-72 rounded-full bg-cyan-500/15 blur-3xl pointer-events-none" />
 
-            {/* 3 THẺ CHỈ SỐ NHANH */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 md:gap-5">
-              <div className="border border-slate-100 bg-white rounded-2xl p-5 flex items-center gap-4 shadow-sm">
-                <div className="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center text-2xl shrink-0">🎯</div>
-                <div>
-                  <div className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Đã hoàn thành</div>
-                  <div className="flex items-baseline gap-1.5 mt-0.5">
-                    <span className="text-2xl font-black text-slate-800">{totalCompleted}</span>
-                    <span className="text-xs text-slate-400 font-semibold">bài học</span>
+              <div className="relative z-10 flex flex-col lg:flex-row items-center justify-between gap-6">
+                {/* Cột trái Hero: Lời chào + Cấp bậc + Chọn Target Band */}
+                <div className="flex-1 text-center lg:text-left">
+                  <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 border border-white/15 text-xs font-extrabold mb-3">
+                    <span>{rankInfo.badge}</span>
+                    <span className={rankInfo.color}>{rankInfo.title}</span>
+                    <span className="text-slate-400">•</span>
+                    <span className="text-amber-300">{rankInfo.xp} XP</span>
+                  </div>
+
+                  <h2 className="text-2xl md:text-3xl font-black tracking-tight">
+                    Sẵn sàng bứt phá chưa, <span className="text-emerald-400">{isMounted && currentUserId ? currentUserId : 'Sĩ tử'}</span>? 🔥
+                  </h2>
+                  <p className="text-xs md:text-sm text-slate-300 mt-2 max-w-xl leading-relaxed">
+                    Hoàn thành thêm <strong className="text-white">{Math.max(0, rankInfo.nextTarget - totalCompleted)} bài học</strong> nữa để thăng hạng tiếp theo. Duy trì chuỗi học mỗi ngày nhé!
+                  </p>
+
+                  {/* Thanh chọn nhanh Target Band */}
+                  <div className="mt-5 flex flex-wrap items-center justify-center lg:justify-start gap-2">
+                    <span className="text-[11px] font-bold text-slate-400 uppercase mr-1">🎯 Mục tiêu của bạn:</span>
+                    {TARGET_OPTIONS.map((band) => (
+                      <button
+                        key={band}
+                        onClick={() => handleChangeTargetBand(band)}
+                        className={`px-3 py-1 rounded-xl text-xs font-black transition cursor-pointer ${
+                          targetBand === band
+                            ? 'bg-emerald-500 text-slate-950 shadow-md shadow-emerald-500/30 scale-105'
+                            : 'bg-white/10 text-slate-300 hover:bg-white/20'
+                        }`}
+                      >
+                        {band === '990' ? '990 👑' : band}
+                      </button>
+                    ))}
                   </div>
                 </div>
-              </div>
 
-              <div className="border border-slate-100 bg-white rounded-2xl p-5 flex items-center gap-4 shadow-sm">
-                <div className="w-12 h-12 rounded-2xl bg-sky-50 text-sky-600 flex items-center justify-center text-2xl shrink-0">📈</div>
-                <div>
-                  <div className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Độ chính xác TB</div>
-                  <div className="flex items-baseline gap-1.5 mt-0.5">
-                    <span className="text-2xl font-black text-sky-600">{averageScorePct}%</span>
-                    <span className="text-xs text-slate-400 font-semibold">trên các bài xong</span>
-                  </div>
-                </div>
-              </div>
-
-              <div className="border border-slate-100 bg-white rounded-2xl p-5 flex items-center gap-4 shadow-sm">
-                <div className="w-12 h-12 rounded-2xl bg-amber-50 text-amber-500 flex items-center justify-center text-2xl shrink-0">⏳</div>
-                <div>
-                  <div className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Đang học dở</div>
-                  <div className="flex items-baseline gap-1.5 mt-0.5">
-                    <span className="text-2xl font-black text-amber-600">{inProgressLessons.length}</span>
-                    <span className="text-xs text-slate-400 font-semibold">nội dung</span>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* BIỂU ĐỒ TIẾN ĐỘ TỪNG KỸ NĂNG & LỊCH TRÌNH */}
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-              {/* CỘT TRÁI (7 PHẦN): BIỂU ĐỒ THỐNG KÊ + BÀI HỌC DỞ */}
-              <div className="lg:col-span-7 flex flex-col gap-5">
-                {/* BIỂU ĐỒ TIẾN ĐỘ */}
-                <div className="bg-white border border-slate-100 rounded-2xl p-5 md:p-6 shadow-sm">
-                  <div className="flex items-center justify-between mb-4">
-                    <div>
-                      <h3 className="text-xs font-black text-slate-800 uppercase tracking-wider">📊 Biểu đồ tiến độ luyện tập</h3>
-                      <p className="text-[11px] text-slate-400 mt-0.5">Tỷ lệ hoàn thành theo từng chuyên mục trên hệ thống</p>
+                {/* Cột phải Hero: Vòng tròn tiến độ mục tiêu (Circular Gauge) + Streak */}
+                <div className="flex items-center gap-5 bg-white/5 border border-white/10 backdrop-blur-md p-4 sm:p-5 rounded-3xl shrink-0">
+                  <div className="relative w-28 h-28 flex items-center justify-center">
+                    <svg className="w-28 h-28 -rotate-90" viewBox="0 0 100 100">
+                      <circle
+                        cx="50"
+                        cy="50"
+                        r={circleRadius}
+                        stroke="rgba(255,255,255,0.1)"
+                        strokeWidth="9"
+                        fill="transparent"
+                      />
+                      <circle
+                        cx="50"
+                        cy="50"
+                        r={circleRadius}
+                        stroke={rankInfo.ringColor}
+                        strokeWidth="9"
+                        strokeLinecap="round"
+                        fill="transparent"
+                        strokeDasharray={circleCircumference}
+                        strokeDashoffset={strokeDashoffset}
+                        className="transition-all duration-1000 ease-out"
+                      />
+                    </svg>
+                    <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
+                      <span className="text-[10px] font-bold text-slate-400 uppercase">Target</span>
+                      <span className="text-lg font-black text-white leading-tight">{targetBand}</span>
+                      <span className="text-[10px] font-extrabold text-emerald-400">{progressPct}% Rank</span>
                     </div>
                   </div>
 
-                  <div className="space-y-4 mt-2">
-                    {categoryStats.map((cat) => {
-                      const pct = Math.min(100, Math.round((cat.done / cat.total) * 100));
-                      return (
-                        <div key={cat.label}>
-                          <div className="flex justify-between items-center text-xs mb-1.5">
-                            <span className="font-bold text-slate-700">{cat.label}</span>
-                            <span className={`font-extrabold ${cat.text}`}>
-                              {cat.done}/{cat.total} <span className="text-slate-400 font-medium">({pct}%)</span>
-                            </span>
-                          </div>
-                          <div className="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
-                            <div
-                              className={`h-full rounded-full transition-all duration-700 ${cat.color}`}
-                              style={{ width: `${Math.max(pct, cat.done > 0 ? 4 : 0)}%` }}
-                            />
+                  <div className="space-y-2.5 pr-1">
+                    <div className="bg-amber-500/15 border border-amber-400/30 px-3.5 py-2 rounded-2xl">
+                      <div className="text-[10px] font-bold text-amber-200 uppercase">Chuỗi Streak</div>
+                      <div className="text-base font-black text-amber-400">🔥 {userStreak} ngày</div>
+                    </div>
+                    <div className="bg-emerald-500/15 border border-emerald-400/30 px-3.5 py-2 rounded-2xl">
+                      <div className="text-[10px] font-bold text-emerald-200 uppercase">Đã chinh phục</div>
+                      <div className="text-base font-black text-emerald-300">✅ {totalCompleted} bài</div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* 2. BẢN ĐỒ LỘ TRÌNH 4 TRẠM CHINH PHỤC (VISUAL ROADMAP) */}
+            <div className="bg-white border border-slate-200/80 rounded-3xl p-5 md:p-6 shadow-sm">
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+                <div>
+                  <h3 className="text-xs font-black text-slate-800 uppercase tracking-wider">🗺️ Bản Đồ Lộ Trình 4 Chặng</h3>
+                  <p className="text-xs text-slate-400 mt-0.5">Bấm vào từng trạm để tiếp tục hành trình luyện thi</p>
+                </div>
+                <span className="text-[11px] font-bold text-emerald-600 bg-emerald-50 px-3 py-1 rounded-full">
+                  Tổng hoàn thành: {totalCompleted} bài
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 relative">
+                {roadmapStages.map((stage) => {
+                  const stagePct = Math.min(100, Math.round((stage.done / stage.total) * 100));
+                  return (
+                    <button
+                      key={stage.step}
+                      onClick={stage.onClick}
+                      className="text-left p-4 rounded-2xl border border-slate-200/90 bg-slate-50/40 hover:bg-white hover:border-emerald-400 hover:shadow-md transition-all group flex flex-col justify-between cursor-pointer"
+                    >
+                      <div>
+                        <div className="flex items-center justify-between mb-2.5">
+                          <span className={`text-[10px] font-black px-2.5 py-0.5 rounded-full border ${stage.accent}`}>
+                            {stage.step}
+                          </span>
+                          <span className="text-2xl group-hover:scale-110 transition-transform">{stage.icon}</span>
+                        </div>
+                        <h4 className="font-black text-slate-800 text-sm group-hover:text-emerald-600 transition-colors">
+                          {stage.title}
+                        </h4>
+                        <p className="text-[11px] text-slate-500 font-semibold mt-1">
+                          Đã xong: <strong className="text-slate-800">{stage.done}</strong>/{stage.total} bài
+                        </p>
+                      </div>
+
+                      <div className="mt-4">
+                        <div className="w-full h-2 bg-slate-200/80 rounded-full overflow-hidden">
+                          <div
+                            className={`h-full rounded-full transition-all duration-700 ${stage.bar}`}
+                            style={{ width: `${Math.max(stagePct, stage.done > 0 ? 6 : 0)}%` }}
+                          />
+                        </div>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* 3. KHU VỰC TƯƠNG TÁC: NHIỆM VỤ HÀNG NGÀY + VÒNG QUAY NGẪU NHIÊN + BỤC VINH QUANG */}
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+              {/* CỘT TRÁI (7 PHẦN): DAILY QUESTS + RANDOM MISSION + BÀI ĐANG LÀM DỞ */}
+              <div className="lg:col-span-7 flex flex-col gap-6">
+                {/* NHIỆM VỤ HÀNG NGÀY (DAILY QUESTS) */}
+                <div className="bg-white border border-slate-200/80 rounded-3xl p-5 md:p-6 shadow-sm">
+                  <div className="flex items-center justify-between gap-2 mb-4">
+                    <div>
+                      <h3 className="text-xs font-black text-slate-800 uppercase tracking-wider">⚡ Nhiệm Vụ Hàng Ngày</h3>
+                      <p className="text-xs text-slate-400 mt-0.5">Hoàn thành đủ 3 nhiệm vụ để tích lũy tối đa XP</p>
+                    </div>
+                    <div className="text-right">
+                      <span className="text-xs font-black text-amber-600 bg-amber-50 border border-amber-200 px-3 py-1 rounded-full">
+                        {dailyDoneCount}/3 • {dailyXpEarned}/160 XP
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="space-y-3">
+                    {dailyQuests.map((quest) => (
+                      <div
+                        key={quest.id}
+                        className={`p-3.5 rounded-2xl border flex items-center justify-between gap-3 transition ${
+                          quest.done
+                            ? 'bg-emerald-50/60 border-emerald-200'
+                            : 'bg-slate-50/70 border-slate-200/80'
+                        }`}
+                      >
+                        <div className="flex items-center gap-3 min-w-0">
+                          <span
+                            className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-black shrink-0 ${
+                              quest.done
+                                ? 'bg-emerald-500 text-white'
+                                : 'bg-white border-2 border-slate-300 text-slate-400'
+                            }`}
+                          >
+                            {quest.done ? '✓' : '•'}
+                          </span>
+                          <div className="min-w-0">
+                            <p className={`text-xs sm:text-sm font-bold truncate ${quest.done ? 'text-emerald-900 line-through opacity-80' : 'text-slate-800'}`}>
+                              {quest.title}
+                            </p>
+                            <span className="text-[11px] font-extrabold text-amber-600">{quest.reward}</span>
                           </div>
                         </div>
-                      );
-                    })}
+
+                        {quest.done ? (
+                          <span className="text-[11px] font-black text-emerald-600 bg-white px-2.5 py-1 rounded-lg border border-emerald-200 shrink-0">
+                            Hoàn thành
+                          </span>
+                        ) : (
+                          <button
+                            onClick={quest.onAction}
+                            className="text-xs font-black bg-slate-900 hover:bg-emerald-600 text-white px-3.5 py-2 rounded-xl transition shrink-0 cursor-pointer"
+                          >
+                            {quest.actionLabel}
+                          </button>
+                        )}
+                      </div>
+                    ))}
                   </div>
                 </div>
 
-                {/* BÀI HỌC DỞ GẦN NHẤT */}
-                {recentIncomplete ? (
-                  <div className="p-5 rounded-2xl border border-amber-200 bg-amber-50/40 flex flex-wrap justify-between items-center gap-4">
+                {/* VÒNG QUAY THỬ THÁCH NGẪU NHIÊN (SMART RANDOM MISSION) */}
+                <div className="bg-gradient-to-br from-slate-900 via-slate-900 to-emerald-950 rounded-3xl p-5 md:p-6 text-white shadow-lg border border-slate-800 relative overflow-hidden">
+                  <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+                    <div className="flex items-center gap-2">
+                      <span className="text-lg">🎲</span>
+                      <h3 className="text-xs font-black uppercase tracking-wider text-emerald-300">
+                        Chưa biết học gì? Quay Thử Thách Ngay!
+                      </h3>
+                    </div>
+                    <button
+                      onClick={() => pickRandomMission(true)}
+                      disabled={isSpinningMission}
+                      className="text-xs font-black bg-white/10 hover:bg-white/20 text-white px-3.5 py-1.5 rounded-xl border border-white/15 transition active:scale-95 cursor-pointer disabled:opacity-50"
+                    >
+                      {isSpinningMission ? 'Đang xáo bài...' : 'Quay nhiệm vụ khác ↻'}
+                    </button>
+                  </div>
+
+                  {randomMission && (
+                    <div
+                      className={`mt-3 p-4 rounded-2xl bg-white/5 border border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-4 transition-all ${
+                        isSpinningMission ? 'scale-[0.98] opacity-75' : 'scale-100 opacity-100'
+                      }`}
+                    >
+                      <div className="flex items-start gap-3.5">
+                        <div className="w-12 h-12 rounded-2xl bg-white/10 flex items-center justify-center text-2xl shrink-0">
+                          {randomMission.icon}
+                        </div>
+                        <div>
+                          <span className={`inline-block text-[10px] font-black uppercase px-2.5 py-0.5 rounded-full border mb-1 ${randomMission.badgeColor}`}>
+                            {randomMission.category}
+                          </span>
+                          <h4 className="font-black text-sm sm:text-base text-white">{randomMission.title}</h4>
+                          <p className="text-xs text-slate-300 mt-0.5">{randomMission.desc}</p>
+                        </div>
+                      </div>
+
+                      <button
+                        onClick={randomMission.action}
+                        disabled={isSpinningMission}
+                        className="shrink-0 bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-black text-xs px-5 py-3 rounded-xl shadow-md transition active:scale-95 cursor-pointer"
+                      >
+                        Chiến luôn →
+                      </button>
+                    </div>
+                  )}
+                </div>
+
+                {/* NHẮC NHỞ BÀI ĐANG LÀM DỞ */}
+                {recentIncomplete && (
+                  <div className="p-4 sm:p-5 rounded-2xl border border-amber-200 bg-amber-50/60 flex flex-wrap justify-between items-center gap-4">
                     <div>
-                      <span className="text-[10px] font-black bg-amber-100 text-amber-800 px-2.5 py-0.5 rounded-full uppercase">Đang làm dở</span>
-                      <h4 className="font-extrabold text-slate-800 text-sm mt-2">{formatReadableTitle(recentIncomplete[0])}</h4>
-                      <p className="text-xs text-slate-500 mt-0.5">Tiếp tục ngay để không bị gián đoạn tiến độ.</p>
+                      <span className="text-[10px] font-black bg-amber-200/80 text-amber-900 px-2.5 py-0.5 rounded-full uppercase">⏳ Đang làm dở</span>
+                      <h4 className="font-extrabold text-slate-800 text-sm mt-1.5">{formatReadableTitle(recentIncomplete[0])}</h4>
                     </div>
                     <button
                       onClick={() => handleResumeFromKey(recentIncomplete[0])}
-                      className="bg-amber-500 hover:bg-amber-600 text-white font-bold text-xs px-5 py-3 rounded-xl shadow-sm transition"
+                      className="bg-amber-500 hover:bg-amber-600 text-white font-bold text-xs px-4 py-2.5 rounded-xl shadow-sm transition cursor-pointer"
                     >
                       Làm tiếp ngay →
                     </button>
                   </div>
-                ) : (
-                  <div className="p-6 rounded-2xl border border-dashed border-slate-200 text-center text-slate-400 text-xs font-semibold bg-white">
-                    🎉 Bạn không có bài nào đang làm dở. Hãy chọn chuyên mục bên dưới để luyện tập!
-                  </div>
                 )}
-
-                {/* LỐI TẮT TRUY CẬP NHANH */}
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                  <button onClick={() => handleMenuClick('Ngữ pháp')} className="p-3.5 text-left border border-slate-100 bg-white hover:border-emerald-300 rounded-2xl shadow-sm transition group">
-                    <span className="text-xl">📐</span>
-                    <div className="font-bold text-slate-700 text-xs mt-2 group-hover:text-emerald-600">Ngữ pháp</div>
-                  </button>
-                  <button onClick={() => handleMenuClick('Từ vựng')} className="p-3.5 text-left border border-slate-100 bg-white hover:border-emerald-300 rounded-2xl shadow-sm transition group">
-                    <span className="text-xl">🔤</span>
-                    <div className="font-bold text-slate-700 text-xs mt-2 group-hover:text-emerald-600">Từ vựng</div>
-                  </button>
-                  <button onClick={() => handleMenuClick('Bài tập')} className="p-3.5 text-left border border-slate-100 bg-white hover:border-emerald-300 rounded-2xl shadow-sm transition group">
-                    <span className="text-xl">✍️</span>
-                    <div className="font-bold text-slate-700 text-xs mt-2 group-hover:text-emerald-600">Luyện Part</div>
-                  </button>
-                  <button onClick={() => handleMenuClick('Luyện đề')} className="p-3.5 text-left border border-slate-100 bg-white hover:border-emerald-300 rounded-2xl shadow-sm transition group">
-                    <span className="text-xl">🎯</span>
-                    <div className="font-bold text-slate-700 text-xs mt-2 group-hover:text-emerald-600">Thi thử 990</div>
-                  </button>
-                </div>
               </div>
 
-              {/* CỘT PHẢI (5 PHẦN): BẢNG XẾP HẠNG */}
-              <div className="lg:col-span-5 border border-slate-100 bg-white rounded-2xl p-5 md:p-6 shadow-sm h-fit">
-                <div className="flex items-center justify-between mb-4">
-                  <h3 className="text-xs font-black text-slate-800 uppercase tracking-wider">🏆 Bảng Vàng Chăm Chỉ</h3>
-                  <span className="text-[10px] font-bold text-emerald-600 bg-emerald-50 px-2.5 py-0.5 rounded-full">Top 5</span>
-                </div>
-                <div className="flex flex-col gap-3">
+              {/* CỘT PHẢI (5 PHẦN): BỤC VINH QUANG TOP 1-2-3 (PODIUM LEADERBOARD) */}
+              <div className="lg:col-span-5 bg-white border border-slate-200/80 rounded-3xl p-5 md:p-6 shadow-sm flex flex-col justify-between h-fit">
+                <div>
+                  <div className="flex items-center justify-between mb-5">
+                    <div>
+                      <h3 className="text-xs font-black text-slate-800 uppercase tracking-wider">🏆 Bục Vinh Quang Lớp Học</h3>
+                      <p className="text-[11px] text-slate-400 mt-0.5">Xếp hạng theo tổng số bài hoàn thành</p>
+                    </div>
+                    <span className="text-[10px] font-black text-amber-700 bg-amber-100 px-2.5 py-1 rounded-full">
+                      TOP 5
+                    </span>
+                  </div>
+
                   {leaderboardData.length === 0 ? (
-                    <p className="text-xs text-slate-400 text-center py-6">Đang cập nhật bảng xếp hạng...</p>
+                    <p className="text-xs text-slate-400 text-center py-8">Đang cập nhật bảng xếp hạng...</p>
                   ) : (
-                    leaderboardData.map((student) => {
-                      const isMe = student.name === currentUserId;
-                      return (
-                        <div
-                          key={student.rank}
-                          className={`flex items-center justify-between text-xs p-3 rounded-xl border ${
-                            isMe ? 'bg-emerald-50/70 border-emerald-200' : 'bg-slate-50/50 border-slate-100'
-                          }`}
-                        >
-                          <div className="flex items-center gap-3 min-w-0">
-                            <span
-                              className={`w-7 h-7 shrink-0 rounded-full font-black flex items-center justify-center text-xs ${
-                                student.rank === 1
-                                  ? 'bg-amber-400 text-white shadow-sm'
-                                  : student.rank === 2
-                                  ? 'bg-slate-400 text-white'
-                                  : student.rank === 3
-                                  ? 'bg-amber-700 text-white'
-                                  : 'bg-slate-200 text-slate-600'
-                              }`}
-                            >
-                              {student.rank}
+                    <>
+                      {/* PODIUM TOP 3 (Hạng 2 - Hạng 1 - Hạng 3) */}
+                      <div className="grid grid-cols-3 gap-2 items-end pt-4 pb-5 px-1 border-b border-slate-100">
+                        {/* TOP 2 */}
+                        {top3[1] ? (
+                          <div className="flex flex-col items-center text-center">
+                            <span className="text-lg mb-1">🥈</span>
+                            <div className="w-10 h-10 rounded-full bg-slate-200 text-slate-700 font-black text-xs flex items-center justify-center mb-1.5 border-2 border-slate-300">
+                              {top3[1].name.slice(0, 2).toUpperCase()}
+                            </div>
+                            <span className={`text-[11px] font-bold truncate w-full px-1 ${top3[1].name === currentUserId ? 'text-emerald-600 font-black' : 'text-slate-700'}`}>
+                              {top3[1].name}
                             </span>
-                            <span className={`truncate font-bold ${isMe ? 'text-emerald-700' : 'text-slate-700'}`}>
-                              {student.name} {isMe && '(Bạn)'}
-                            </span>
+                            <div className="w-full h-16 mt-2 rounded-t-xl bg-gradient-to-b from-slate-200 to-slate-100 border-t-2 border-slate-300 flex flex-col items-center justify-center">
+                              <span className="text-xs font-black text-slate-700">#2</span>
+                              <span className="text-[10px] font-bold text-slate-500">{top3[1].count} bài</span>
+                            </div>
                           </div>
-                          <span className="font-extrabold text-slate-700 shrink-0 ml-2">
-                            {student.count} bài {student.rank === 1 ? '🥇' : student.rank === 2 ? '🥈' : student.rank === 3 ? '🥉' : ''}
-                          </span>
+                        ) : <div />}
+
+                        {/* TOP 1 */}
+                        {top3[0] ? (
+                          <div className="flex flex-col items-center text-center">
+                            <span className="text-2xl mb-1 animate-bounce">👑</span>
+                            <div className="w-12 h-12 rounded-full bg-amber-400 text-slate-950 font-black text-sm flex items-center justify-center mb-1.5 border-2 border-amber-200 shadow-md shadow-amber-400/30">
+                              {top3[0].name.slice(0, 2).toUpperCase()}
+                            </div>
+                            <span className={`text-xs font-black truncate w-full px-1 ${top3[0].name === currentUserId ? 'text-emerald-600' : 'text-slate-900'}`}>
+                              {top3[0].name}
+                            </span>
+                            <div className="w-full h-24 mt-2 rounded-t-xl bg-gradient-to-b from-amber-300 to-amber-100 border-t-2 border-amber-400 flex flex-col items-center justify-center shadow-inner">
+                              <span className="text-sm font-black text-amber-900">#1</span>
+                              <span className="text-[11px] font-extrabold text-amber-800">{top3[0].count} bài</span>
+                            </div>
+                          </div>
+                        ) : <div />}
+
+                        {/* TOP 3 */}
+                        {top3[2] ? (
+                          <div className="flex flex-col items-center text-center">
+                            <span className="text-lg mb-1">🥉</span>
+                            <div className="w-10 h-10 rounded-full bg-orange-100 text-orange-800 font-black text-xs flex items-center justify-center mb-1.5 border-2 border-orange-300">
+                              {top3[2].name.slice(0, 2).toUpperCase()}
+                            </div>
+                            <span className={`text-[11px] font-bold truncate w-full px-1 ${top3[2].name === currentUserId ? 'text-emerald-600 font-black' : 'text-slate-700'}`}>
+                              {top3[2].name}
+                            </span>
+                            <div className="w-full h-12 mt-2 rounded-t-xl bg-gradient-to-b from-orange-200 to-orange-50 border-t-2 border-orange-300 flex flex-col items-center justify-center">
+                              <span className="text-xs font-black text-orange-800">#3</span>
+                              <span className="text-[10px] font-bold text-orange-700">{top3[2].count} bài</span>
+                            </div>
+                          </div>
+                        ) : <div />}
+                      </div>
+
+                      {/* DANH SÁCH HẠNG 4 & 5 */}
+                      {restRanks.length > 0 && (
+                        <div className="mt-4 space-y-2">
+                          {restRanks.map((student) => {
+                            const isMe = student.name === currentUserId;
+                            return (
+                              <div
+                                key={student.rank}
+                                className={`flex items-center justify-between text-xs p-3 rounded-xl border ${
+                                  isMe ? 'bg-emerald-50 border-emerald-200' : 'bg-slate-50 border-slate-100'
+                                }`}
+                              >
+                                <div className="flex items-center gap-2.5 min-w-0">
+                                  <span className="w-6 h-6 rounded-full bg-slate-200 text-slate-600 font-black flex items-center justify-center text-[11px] shrink-0">
+                                    {student.rank}
+                                  </span>
+                                  <span className={`truncate font-bold ${isMe ? 'text-emerald-700' : 'text-slate-700'}`}>
+                                    {student.name} {isMe && '(Bạn)'}
+                                  </span>
+                                </div>
+                                <span className="font-extrabold text-slate-600 shrink-0">{student.count} bài</span>
+                              </div>
+                            );
+                          })}
                         </div>
-                      );
-                    })
+                      )}
+                    </>
                   )}
+                </div>
+
+                <div className="mt-5 pt-4 border-t border-slate-100 text-center">
+                  <p className="text-[11px] text-slate-400 font-medium">
+                    Mẹo: Mỗi bài tập hoàn thành được cộng <strong className="text-emerald-600">+65 XP</strong> vào bảng xếp hạng!
+                  </p>
                 </div>
               </div>
             </div>
@@ -1004,7 +1406,6 @@ export default function HomePage() {
       {/* HEADER CỐ ĐỊNH */}
       <header className="h-14 bg-white border-b border-slate-200/80 px-4 md:px-6 flex items-center justify-between fixed top-0 left-0 right-0 z-40 shadow-xs">
         <div className="flex items-center gap-3">
-          {/* Nút mở Drawer Menu trên Mobile */}
           <button
             onClick={() => setMobileMenuOpen(true)}
             className="md:hidden p-2 rounded-xl text-slate-600 hover:bg-slate-100 transition"
@@ -1035,14 +1436,14 @@ export default function HomePage() {
           </div>
           <button
             onClick={handleLogout}
-            className="bg-slate-100 hover:bg-rose-50 hover:text-rose-600 text-slate-600 font-bold text-xs px-3.5 py-2 rounded-xl transition duration-200"
+            className="bg-slate-100 hover:bg-rose-50 hover:text-rose-600 text-slate-600 font-bold text-xs px-3.5 py-2 rounded-xl transition duration-200 cursor-pointer"
           >
             Đăng xuất
           </button>
         </div>
       </header>
 
-      {/* DRAWER MENU CHO ĐIỆN THOẠI (MOBILE) */}
+      {/* DRAWER MENU CHO ĐIỆN THOẠI */}
       {mobileMenuOpen && (
         <div className="fixed inset-0 z-50 md:hidden flex">
           <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-xs" onClick={() => setMobileMenuOpen(false)} />
