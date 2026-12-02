@@ -267,31 +267,155 @@ const GRAMMAR_TOPICS = [
 ];
 
 const EXERCISE_SKILLS = [
-  { key: 'listening', label: 'Kỹ năng Nghe', icon: '🎧' },
-  { key: 'reading', label: 'Kỹ năng Đọc', icon: '📖' },
+  {
+    key: 'listening',
+    label: 'Kỹ năng Nghe',
+    subtitle: 'Listening Comprehension',
+    icon: '🎧',
+    watermark: 'P1-4',
+    glowRgb: '56, 189, 248',
+    badge: '495 ĐIỂM TỐI ĐA',
+    highlight: 'Dictation • Nghe chép chính tả phản xạ từng câu',
+    totalItems: 4,
+  },
+  {
+    key: 'reading',
+    label: 'Kỹ năng Đọc',
+    subtitle: 'Reading Comprehension',
+    icon: '📖',
+    watermark: 'P5-7',
+    glowRgb: '16, 185, 129',
+    badge: '495 ĐIỂM TỐI ĐA',
+    highlight: 'Part 5, 6, 7 & Trọn bộ 13 chuyên đề Ngữ pháp',
+    totalItems: 16,
+  },
 ];
 
 const EXERCISE_PARTS = {
   listening: [
-    { key: 'dictation_p1', label: 'Nghe chép chính tả Part 1', detail: 'Hình ảnh (Photos)' },
-    { key: 'dictation_p2', label: 'Nghe chép chính tả Part 2', detail: 'Hỏi & Đáp (Question - Response)' },
-    { key: 'dictation_p3', label: 'Nghe chép chính tả Part 3', detail: 'Hội thoại ngắn (Short Conversations)' },
-    { key: 'dictation_p4', label: 'Nghe chép chính tả Part 4', detail: 'Bài nói ngắn (Short Talks)' },
+    {
+      key: 'dictation_p1',
+      code: 'PART 01',
+      label: 'Nghe chép chính tả Part 1',
+      detail: 'Hình ảnh (Photographs)',
+      icon: '🖼️',
+      format: '6 câu/đề • Nghe mô tả hành động & trạng thái',
+      glowRgb: '56, 189, 248',
+    },
+    {
+      key: 'dictation_p2',
+      code: 'PART 02',
+      label: 'Nghe chép chính tả Part 2',
+      detail: 'Hỏi & Đáp (Question - Response)',
+      icon: '🗣️',
+      format: '25 câu/đề • Bắt từ để hỏi Wh- & bẫy đồng âm',
+      glowRgb: '14, 165, 233',
+    },
+    {
+      key: 'dictation_p3',
+      code: 'PART 03',
+      label: 'Nghe chép chính tả Part 3',
+      detail: 'Hội thoại ngắn (Short Conversations)',
+      icon: '👥',
+      format: '39 câu/đề • Nghe nắm bắt ý chính & suy luận',
+      glowRgb: '6, 182, 212',
+    },
+    {
+      key: 'dictation_p4',
+      code: 'PART 04',
+      label: 'Nghe chép chính tả Part 4',
+      detail: 'Bài nói ngắn (Short Talks)',
+      icon: '🎙️',
+      format: '30 câu/đề • Thông báo, bản tin & hướng dẫn',
+      glowRgb: '99, 102, 241',
+    },
   ],
   reading: [
-    { key: 'test_p5', label: 'Trắc nghiệm Part 5', detail: 'Câu chưa hoàn chỉnh' },
-    { key: 'test_p6', label: 'Trắc nghiệm Part 6', detail: 'Hoàn thành đoạn văn' },
-    { key: 'test_p7', label: 'Trắc nghiệm Part 7', detail: 'Đọc hiểu đoạn văn' },
-    { key: 'grammar_list', label: 'Luyện tập Ngữ pháp', detail: 'Trọn bộ 13 chuyên đề trọng tâm' }
+    {
+      key: 'test_p5',
+      code: 'PART 05',
+      label: 'Trắc nghiệm Part 5',
+      detail: 'Câu chưa hoàn chỉnh (Incomplete Sentences)',
+      icon: '✍️',
+      format: '30 câu/đề • Tốc độ vàng 15–20 giây/câu',
+      glowRgb: '16, 185, 129',
+    },
+    {
+      key: 'test_p6',
+      code: 'PART 06',
+      label: 'Trắc nghiệm Part 6',
+      detail: 'Hoàn thành đoạn văn (Text Completion)',
+      icon: '📄',
+      format: '16 câu/đề • Ngữ pháp & điền câu vào đoạn',
+      glowRgb: '20, 184, 166',
+    },
+    {
+      key: 'test_p7',
+      code: 'PART 07',
+      label: 'Trắc nghiệm Part 7',
+      detail: 'Đọc hiểu đoạn văn (Reading Comprehension)',
+      icon: '📰',
+      format: '54 câu/đề • Đoạn đơn, đoạn kép & đoạn ba',
+      glowRgb: '245, 158, 11',
+    },
+    {
+      key: 'grammar_list',
+      code: 'ARENA 13',
+      label: 'Luyện tập Ngữ pháp',
+      detail: 'Trọn bộ 13 chuyên đề trọng tâm',
+      icon: '⚡',
+      format: 'Đấu trường Sinh tồn • Luyện từng chủ điểm',
+      glowRgb: '167, 139, 250',
+    }
   ]
 };
 
 const EXAM_BOOKS = [
-  { key: 'ets2023', label: 'ETS 2023', icon: '📚', desc: 'Bộ đề chuẩn quốc tế 2023' },
-  { key: 'ets2024', label: 'ETS 2024', icon: '📗', desc: 'Cập nhật xu hướng ra đề 2024' },
-  { key: 'ets2026', label: 'ETS 2026', icon: '📘', desc: 'Bộ đề mới nhất sát thi thật' },
-  { key: 'hacker2', label: 'Hacker 2', icon: '📙', desc: 'Luyện kỹ năng bẫy nâng cao' },
-  { key: 'hacker3', label: 'Hacker 3', icon: '📕', desc: 'Độ khó cao chinh phục 850+' },
+  {
+    key: 'ets2023',
+    label: 'ETS 2023',
+    icon: '📚',
+    level: 'Chuẩn IIG',
+    glowRgb: '16, 185, 129',
+    desc: 'Bộ đề chuẩn quốc tế 2023 — nền tảng làm quen cấu trúc thi thật.',
+    highlight: '10 Full Tests • 2,000 câu hỏi có giải thích',
+  },
+  {
+    key: 'ets2024',
+    label: 'ETS 2024',
+    icon: '📗',
+    level: 'Cập nhật mới',
+    glowRgb: '56, 189, 248',
+    desc: 'Cập nhật xu hướng ra đề 2024 với giọng đọc đa quốc gia.',
+    highlight: '10 Full Tests • Giọng Anh - Mỹ - Úc - Canada',
+  },
+  {
+    key: 'ets2026',
+    label: 'ETS 2026',
+    icon: '📘',
+    level: 'HOT • Sát thi thật',
+    glowRgb: '251, 191, 36',
+    desc: 'Bộ đề mới nhất sát đề thi thật IIG hiện hành — bắt buộc phải cày!',
+    highlight: '10 Full Tests • Bám sát ma trận đề 2026',
+  },
+  {
+    key: 'hacker2',
+    label: 'Hacker 2',
+    icon: '📙',
+    level: 'Nâng cao 750+',
+    glowRgb: '249, 115, 22',
+    desc: 'Luyện kỹ năng né bẫy nâng cao và tăng tốc độ đọc hiểu Part 7.',
+    highlight: '10 Full Tests • Paraphrase chuyên sâu',
+  },
+  {
+    key: 'hacker3',
+    label: 'Hacker 3',
+    icon: '📕',
+    level: 'Siêu khó 850+',
+    glowRgb: '244, 63, 94',
+    desc: 'Độ khó cao dành cho sĩ tử chinh phục cột mốc 850 – 990 TOEIC.',
+    highlight: '10 Full Tests • Thử thách giới hạn điểm số',
+  },
 ];
 
 const MENU_CONFIG = [
@@ -349,24 +473,17 @@ const PARALLAX_ICONS = [
   { label: 'ETS', pos: 'top-24 left-[58%]', depth: 16, size: 'text-sm font-black tracking-widest' },
 ];
 
-// COMPONENT THẺ BÀI KỸ NĂNG NGỮ PHÁP 3D (RPG SKILL CARD)
-function GrammarSkillCard({
-  topic,
-  stageGlowRgb,
-  darkMode,
-  onOpenVideo,
-  onOpenSlide,
-  onOpenPractice,
+// COMPONENT KHUNG THẺ 3D TILT DÙNG CHUNG CHO TOÀN BỘ HỆ THỐNG
+function Interactive3DCard({
+  children,
+  glowRgb = '16, 185, 129',
+  isHighlighted = false,
+  darkMode = false,
+  className = '',
+  onClick,
 }) {
   const cardRef = useRef(null);
   const [tilt, setTilt] = useState({ rotateX: 0, rotateY: 0, glowX: 50, glowY: 50, hovered: false });
-
-  const masteryPct =
-    (topic.videoStatus === 'completed' ? 30 : topic.videoStatus === 'in_progress' ? 10 : 0) +
-    (topic.slideStatus === 'completed' ? 30 : topic.slideStatus === 'in_progress' ? 10 : 0) +
-    (topic.practiceStatus === 'completed' ? 40 : topic.practiceStatus === 'in_progress' ? 15 : 0);
-
-  const isMastered = masteryPct === 100;
 
   const handleMouseMove = (e) => {
     if (!cardRef.current) return;
@@ -388,37 +505,62 @@ function GrammarSkillCard({
     setTilt({ rotateX: 0, rotateY: 0, glowX: 50, glowY: 50, hovered: false });
   };
 
-  const formattedNum = String(topic.id).padStart(2, '0');
-
   return (
     <div
       ref={cardRef}
+      onClick={onClick}
       onMouseMove={handleMouseMove}
       onMouseLeave={handleMouseLeave}
       style={{
         transform: `perspective(900px) rotateX(${tilt.rotateX}deg) rotateY(${tilt.rotateY}deg)`,
         transition: tilt.hovered ? 'transform 0.1s ease-out' : 'transform 0.35s ease-out',
       }}
-      className={`relative rounded-3xl border p-5 overflow-hidden flex flex-col justify-between gap-4 shadow-md transition-colors duration-300 group ${
-        isMastered
+      className={`relative rounded-3xl border overflow-hidden shadow-md transition-colors duration-300 group ${
+        isHighlighted
           ? darkMode
-            ? 'bg-gradient-to-br from-slate-900/90 via-slate-900/80 to-amber-950/40 border-amber-400/50 shadow-amber-500/10'
-            : 'bg-gradient-to-br from-white via-amber-50/40 to-emerald-50/50 border-amber-400/70 shadow-amber-200/40'
+            ? 'bg-gradient-to-br from-slate-900/90 via-slate-900/80 to-emerald-950/40 border-emerald-400/50 shadow-emerald-500/10'
+            : 'bg-gradient-to-br from-white via-emerald-50/40 to-teal-50/50 border-emerald-400/70 shadow-emerald-200/40'
           : darkMode
           ? 'bg-slate-900/75 border-white/10 hover:border-emerald-400/50 backdrop-blur-xl'
           : 'bg-white/90 border-slate-200/90 hover:border-emerald-400 backdrop-blur-md'
-      }`}
+      } ${className}`}
     >
       <div
         className="pointer-events-none absolute inset-0 transition-opacity duration-300"
         style={{
           opacity: tilt.hovered ? 1 : 0,
-          background: `radial-gradient(280px circle at ${tilt.glowX}% ${tilt.glowY}%, rgba(${
-            isMastered ? '251, 191, 36' : stageGlowRgb
-          }, 0.18), transparent 70%)`,
+          background: `radial-gradient(280px circle at ${tilt.glowX}% ${tilt.glowY}%, rgba(${glowRgb}, 0.18), transparent 70%)`,
         }}
       />
+      {children}
+    </div>
+  );
+}
 
+// COMPONENT THẺ BÀI KỸ NĂNG NGỮ PHÁP 3D
+function GrammarSkillCard({
+  topic,
+  stageGlowRgb,
+  darkMode,
+  onOpenVideo,
+  onOpenSlide,
+  onOpenPractice,
+}) {
+  const masteryPct =
+    (topic.videoStatus === 'completed' ? 30 : topic.videoStatus === 'in_progress' ? 10 : 0) +
+    (topic.slideStatus === 'completed' ? 30 : topic.slideStatus === 'in_progress' ? 10 : 0) +
+    (topic.practiceStatus === 'completed' ? 40 : topic.practiceStatus === 'in_progress' ? 15 : 0);
+
+  const isMastered = masteryPct === 100;
+  const formattedNum = String(topic.id).padStart(2, '0');
+
+  return (
+    <Interactive3DCard
+      glowRgb={isMastered ? '251, 191, 36' : stageGlowRgb}
+      isHighlighted={isMastered}
+      darkMode={darkMode}
+      className="p-5 flex flex-col justify-between gap-4"
+    >
       <span
         className={`pointer-events-none absolute -right-2 -top-4 text-7xl font-black tracking-tighter select-none transition-transform duration-300 group-hover:scale-110 ${
           isMastered
@@ -560,11 +702,11 @@ function GrammarSkillCard({
           <span>Sinh tồn</span>
         </button>
       </div>
-    </div>
+    </Interactive3DCard>
   );
 }
 
-// COMPONENT THẺ CHỦ ĐỀ TỪ VỰNG 3D (VOCAB DECK CARD)
+// COMPONENT THẺ CHỦ ĐỀ TỪ VỰNG 3D
 function VocabTopicDeckCard({
   topic,
   modeInfo,
@@ -574,13 +716,9 @@ function VocabTopicDeckCard({
   onRestart,
   onViewResult,
 }) {
-  const cardRef = useRef(null);
-  const [tilt, setTilt] = useState({ rotateX: 0, rotateY: 0, glowX: 50, glowY: 50, hovered: false });
-
   const isCompleted = topic.status === 'completed';
   const isInProgress = topic.status === 'in_progress';
 
-  // Tính % hoàn thành / điểm số thực tế
   const scorePct = useMemo(() => {
     if (isCompleted) {
       const s = topic.progressData?.score;
@@ -594,62 +732,16 @@ function VocabTopicDeckCard({
     return 0;
   }, [isCompleted, isInProgress, topic.progressData]);
 
-  const handleMouseMove = (e) => {
-    if (!cardRef.current) return;
-    const rect = cardRef.current.getBoundingClientRect();
-    const x = e.clientX - rect.left;
-    const y = e.clientY - rect.top;
-    const centerX = rect.width / 2;
-    const centerY = rect.height / 2;
-
-    const rotateX = ((y - centerY) / centerY) * -5;
-    const rotateY = ((x - centerX) / centerX) * 5;
-    const glowX = (x / rect.width) * 100;
-    const glowY = (y / rect.height) * 100;
-
-    setTilt({ rotateX, rotateY, glowX, glowY, hovered: true });
-  };
-
-  const handleMouseLeave = () => {
-    setTilt({ rotateX: 0, rotateY: 0, glowX: 50, glowY: 50, hovered: false });
-  };
-
   const formattedNum = String(topic.id).padStart(2, '0');
   const glowRgb = modeInfo?.glowRgb || '16, 185, 129';
 
   return (
-    <div
-      ref={cardRef}
-      onMouseMove={handleMouseMove}
-      onMouseLeave={handleMouseLeave}
-      style={{
-        transform: `perspective(900px) rotateX(${tilt.rotateX}deg) rotateY(${tilt.rotateY}deg)`,
-        transition: tilt.hovered ? 'transform 0.1s ease-out' : 'transform 0.35s ease-out',
-      }}
-      className={`relative rounded-3xl border p-5 overflow-hidden flex flex-col justify-between gap-4 shadow-md transition-colors duration-300 group ${
-        isCompleted
-          ? darkMode
-            ? 'bg-gradient-to-br from-slate-900/90 via-slate-900/80 to-emerald-950/40 border-emerald-400/45 shadow-emerald-500/10'
-            : 'bg-gradient-to-br from-white via-emerald-50/40 to-teal-50/50 border-emerald-400/70 shadow-emerald-200/40'
-          : isInProgress
-          ? darkMode
-            ? 'bg-slate-900/80 border-amber-400/40 backdrop-blur-xl'
-            : 'bg-white/95 border-amber-300 backdrop-blur-md'
-          : darkMode
-          ? 'bg-slate-900/75 border-white/10 hover:border-emerald-400/50 backdrop-blur-xl'
-          : 'bg-white/90 border-slate-200/90 hover:border-emerald-400 backdrop-blur-md'
-      }`}
+    <Interactive3DCard
+      glowRgb={glowRgb}
+      isHighlighted={isCompleted}
+      darkMode={darkMode}
+      className="p-5 flex flex-col justify-between gap-4"
     >
-      {/* Vệt sáng phản chiếu theo con trỏ chuột */}
-      <div
-        className="pointer-events-none absolute inset-0 transition-opacity duration-300"
-        style={{
-          opacity: tilt.hovered ? 1 : 0,
-          background: `radial-gradient(280px circle at ${tilt.glowX}% ${tilt.glowY}%, rgba(${glowRgb}, 0.18), transparent 70%)`,
-        }}
-      />
-
-      {/* Watermark số thứ tự khổng lồ */}
       <span
         className={`pointer-events-none absolute -right-2 -top-4 text-7xl font-black tracking-tighter select-none transition-transform duration-300 group-hover:scale-110 ${
           isCompleted
@@ -664,7 +756,6 @@ function VocabTopicDeckCard({
         {formattedNum}
       </span>
 
-      {/* PHẦN TRÊN: ICON CHỦ ĐỀ + TIÊU ĐỀ + TỪ VỰNG NHÁ HÀNG */}
       <div className="relative z-10">
         <div className="flex items-start justify-between gap-2.5 mb-3">
           <div className="flex items-center gap-3 min-w-0">
@@ -719,7 +810,6 @@ function VocabTopicDeckCard({
           )}
         </div>
 
-        {/* Khung từ vựng cốt lõi nhá hàng */}
         <div
           className={`mt-2 px-3 py-2 rounded-xl border text-[11px] font-semibold flex items-center justify-between gap-2 ${
             darkMode
@@ -731,7 +821,6 @@ function VocabTopicDeckCard({
           <span className="text-[9px] font-black uppercase tracking-wider opacity-50 shrink-0">Words</span>
         </div>
 
-        {/* Thanh đo tiến độ / kết quả */}
         <div className="mt-3.5">
           <div className="flex items-center justify-between text-[11px] font-extrabold mb-1">
             <span className={darkMode ? 'text-slate-400' : 'text-slate-500'}>
@@ -770,7 +859,6 @@ function VocabTopicDeckCard({
         </div>
       </div>
 
-      {/* PHẦN DƯỚI: NÚT HÀNH ĐỘNG */}
       <div
         className={`relative z-10 pt-3 border-t ${
           darkMode ? 'border-white/10' : 'border-slate-100'
@@ -828,7 +916,7 @@ function VocabTopicDeckCard({
           </div>
         )}
       </div>
-    </div>
+    </Interactive3DCard>
   );
 }
 
@@ -844,11 +932,12 @@ export default function HomePage() {
   const searchContainerRef = useRef(null);
 
   const [vocabSubMenu, setVocabSubMenu] = useState(null);
-  const [vocabFilter, setVocabFilter] = useState('all'); // 'all' | 'not_started' | 'in_progress' | 'completed'
+  const [vocabFilter, setVocabFilter] = useState('all');
   const [grammarFilter, setGrammarFilter] = useState('all');
   const [exerciseSkill, setExerciseSkill] = useState(null);
   const [exercisePart, setExercisePart] = useState(null);
   const [examBook, setExamBook] = useState(null);
+  const [examFilter, setExamFilter] = useState('all');
 
   const [selectedTest, setSelectedTest] = useState(null);
   const [historyModalData, setHistoryModalData] = useState(null);
@@ -1215,7 +1304,10 @@ export default function HomePage() {
       setExerciseSkill(null);
       setExercisePart(null);
     }
-    if (item !== 'Luyện đề') setExamBook(null);
+    if (item !== 'Luyện đề') {
+      setExamBook(null);
+      setExamFilter('all');
+    }
   };
 
   // --- CÁC HÀM ĐIỀU HƯỚNG ---
@@ -1276,7 +1368,7 @@ export default function HomePage() {
         list.push({
           id: `ex_${p.key}`,
           tag: 'Bài tập',
-          icon: '✍️',
+          icon: p.icon,
           title: p.label,
           sub: p.detail,
           onSelect: () => handleExerciseNavigation(p.key),
@@ -1293,6 +1385,7 @@ export default function HomePage() {
         onSelect: () => {
           setActiveMenu('Luyện đề');
           setExamBook(b.key);
+          setExamFilter('all');
         },
       });
     });
@@ -1375,7 +1468,7 @@ export default function HomePage() {
           pool.push({
             category: 'Luyện kỹ năng',
             badgeColor: 'bg-sky-500/20 text-sky-300 border-sky-400/30',
-            icon: '🎧',
+            icon: p.icon,
             title: p.label,
             desc: `${p.detail} • +80 XP`,
             action: () => handleExerciseNavigation(p.key),
@@ -1773,42 +1866,150 @@ export default function HomePage() {
     );
   };
 
-  // --- CÁC HÀM RENDER DANH SÁCH THẺ KHÁC ---
+  // --- 13 CHUYÊN ĐỀ LUYỆN TẬP NGỮ PHÁP TRONG MỤC BÀI TẬP ---
   const renderGrammarExerciseCards = () => {
     if (loadingProgress) return <LoadingSkeleton darkMode={darkMode} />;
     const dataList = buildDisplayData(GRAMMAR_TOPICS, 'grammar_practice');
 
     return (
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 mt-4 w-full">
-        {dataList.map((item) => (
-          <div key={item.id} className={`w-full min-h-[165px] rounded-2xl border shadow-sm p-5 flex flex-col justify-between hover:shadow-md transition duration-200 ${cardSurface}`}>
-            <div className="mb-3">
-              <div className="flex items-center justify-between gap-2 mb-1">
-                <span className="text-[10px] font-black text-emerald-500 bg-emerald-500/15 px-2 py-0.5 rounded uppercase">Chuyên đề {item.id}</span>
-                {renderStatusLabel(item.status, 'lesson')}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 mt-4 w-full">
+        {dataList.map((item) => {
+          const isCompleted = item.status === 'completed';
+          const isInProgress = item.status === 'in_progress';
+          const formattedNum = String(item.id).padStart(2, '0');
+          const scorePct =
+            isCompleted && item.progressData?.totalQuestions > 0
+              ? Math.min(100, Math.round(((item.progressData.score ?? 0) / item.progressData.totalQuestions) * 100))
+              : isCompleted
+              ? 100
+              : isInProgress
+              ? 45
+              : 0;
+
+          return (
+            <Interactive3DCard
+              key={item.id}
+              glowRgb="167, 139, 250"
+              isHighlighted={isCompleted}
+              darkMode={darkMode}
+              className="p-5 flex flex-col justify-between gap-4"
+            >
+              <span
+                className={`pointer-events-none absolute -right-2 -top-4 text-7xl font-black tracking-tighter select-none transition-transform duration-300 group-hover:scale-110 ${
+                  darkMode ? 'text-white/[0.04]' : 'text-slate-900/[0.045]'
+                }`}
+              >
+                {formattedNum}
+              </span>
+
+              <div className="relative z-10">
+                <div className="flex items-start justify-between gap-2 mb-3">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div
+                      className={`w-10 h-10 rounded-2xl flex items-center justify-center text-lg border shrink-0 ${
+                        isCompleted
+                          ? 'bg-emerald-500/20 border-emerald-400/40'
+                          : darkMode
+                          ? 'bg-white/5 border-white/10'
+                          : 'bg-slate-100 border-slate-200/80'
+                      }`}
+                    >
+                      {item.icon}
+                    </div>
+                    <div className="min-w-0">
+                      <span className="text-[10px] font-black uppercase tracking-widest text-violet-400">
+                        ARENA {formattedNum} • {item.freq}
+                      </span>
+                      <h3 className={`font-black text-sm mt-0.5 truncate ${headingTextClass}`}>{item.title}</h3>
+                      <p className={`text-xs truncate ${subTextClass}`}>{item.subtitle}</p>
+                    </div>
+                  </div>
+                </div>
+
+                <div
+                  className={`px-3 py-1.5 rounded-xl border font-mono text-[11px] font-bold truncate ${
+                    darkMode
+                      ? 'bg-slate-950/70 border-white/10 text-violet-300'
+                      : 'bg-slate-50 border-slate-200/80 text-violet-700'
+                  }`}
+                >
+                  {item.formula}
+                </div>
+
+                <div className="mt-3">
+                  <div className="flex justify-between text-[10px] font-extrabold mb-1">
+                    <span className={subTextClass}>{isCompleted ? 'Điểm kỷ lục' : 'Trạng thái'}</span>
+                    <span className={isCompleted ? 'text-emerald-500' : isInProgress ? 'text-amber-400' : subTextClass}>
+                      {isCompleted ? `${scorePct}%` : isInProgress ? 'Đang làm dở' : 'Chưa luyện'}
+                    </span>
+                  </div>
+                  <div className={`w-full h-1.5 rounded-full overflow-hidden ${darkMode ? 'bg-white/10' : 'bg-slate-200'}`}>
+                    <div
+                      className={`h-full rounded-full transition-all duration-700 ${
+                        isCompleted ? 'bg-emerald-400' : isInProgress ? 'bg-amber-400' : 'bg-transparent'
+                      }`}
+                      style={{ width: `${scorePct}%` }}
+                    />
+                  </div>
+                </div>
               </div>
-              <h3 className={`font-bold text-sm mt-2 line-clamp-1 ${headingTextClass}`}>{item.title}</h3>
-              <p className={`text-xs mt-0.5 ${subTextClass}`}>{item.subtitle}</p>
-            </div>
-            <div className={`mt-auto pt-3 border-t flex flex-col gap-2 ${darkMode ? 'border-white/10' : 'border-slate-100'}`}>
-              {item.status === 'not_started' && (
-                <button onClick={() => handleNavigation('grammar_practice', item.id)} className={`w-full py-2.5 rounded-xl font-bold text-xs transition-all cursor-pointer ${darkMode ? 'bg-emerald-500 text-slate-950 hover:bg-emerald-400' : 'bg-slate-900 text-white hover:bg-emerald-600'}`}>Làm bài</button>
-              )}
-              {item.status === 'in_progress' && (
-                <div className="flex gap-2">
-                  <button onClick={() => handleNavigation('grammar_practice', item.id, '&resume=true')} className="flex-1 py-2.5 rounded-xl font-bold text-xs bg-amber-500 text-white hover:bg-amber-600 transition-all cursor-pointer">Tiếp tục</button>
-                  <button onClick={() => handleNavigation('grammar_practice', item.id, '&restart=true')} className={`flex-1 py-2.5 rounded-xl font-bold text-xs transition-all cursor-pointer ${darkMode ? 'bg-white/10 text-slate-200 hover:bg-white/20' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}>Làm lại</button>
-                </div>
-              )}
-              {item.status === 'completed' && (
-                <div className="flex gap-2">
-                  <button onClick={() => openHistoryModal(`Ngữ pháp: ${item.title}`, item.subtitle, item.targetLessonId, () => handleNavigation('grammar_practice', item.id, '&restart=true'))} className={`flex-1 py-2.5 rounded-xl font-bold text-xs border transition-all cursor-pointer ${darkMode ? 'border-white/15 text-slate-200 hover:bg-white/10' : 'border-slate-200 text-slate-600 hover:bg-slate-50'}`}>Kết quả</button>
-                  <button onClick={() => handleNavigation('grammar_practice', item.id, '&restart=true')} className="flex-1 py-2.5 rounded-xl font-bold text-xs bg-emerald-600 text-white hover:bg-emerald-500 transition-all cursor-pointer">Ôn lại</button>
-                </div>
-              )}
-            </div>
-          </div>
-        ))}
+
+              <div className={`relative z-10 pt-3 border-t ${darkMode ? 'border-white/10' : 'border-slate-100'}`}>
+                {item.status === 'not_started' && (
+                  <button
+                    onClick={() => handleNavigation('grammar_practice', item.id)}
+                    className="w-full py-2.5 rounded-xl font-black text-xs bg-gradient-to-r from-violet-500 to-indigo-500 hover:brightness-110 text-white shadow-xs transition active:scale-95 cursor-pointer"
+                  >
+                    ⚡ Vào vòng Sinh tồn
+                  </button>
+                )}
+                {item.status === 'in_progress' && (
+                  <div className="flex gap-2">
+                    <button
+                      onClick={() => handleNavigation('grammar_practice', item.id, '&resume=true')}
+                      className="flex-1 py-2.5 rounded-xl font-black text-xs bg-amber-500 text-slate-950 hover:bg-amber-400 transition cursor-pointer"
+                    >
+                      Tiếp tục →
+                    </button>
+                    <button
+                      onClick={() => handleNavigation('grammar_practice', item.id, '&restart=true')}
+                      className={`py-2.5 px-3 rounded-xl font-bold text-xs transition cursor-pointer ${
+                        darkMode ? 'bg-white/10 text-slate-200 hover:bg-white/20' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                      }`}
+                    >
+                      Làm lại
+                    </button>
+                  </div>
+                )}
+                {item.status === 'completed' && (
+                  <div className="flex gap-2">
+                    <button
+                      onClick={() =>
+                        openHistoryModal(
+                          `Ngữ pháp: ${item.title}`,
+                          item.subtitle,
+                          item.targetLessonId,
+                          () => handleNavigation('grammar_practice', item.id, '&restart=true')
+                        )
+                      }
+                      className={`flex-1 py-2.5 rounded-xl font-extrabold text-xs border transition cursor-pointer ${
+                        darkMode ? 'bg-white/5 border-white/15 text-slate-200 hover:bg-white/15' : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
+                      }`}
+                    >
+                      📊 Kết quả
+                    </button>
+                    <button
+                      onClick={() => handleNavigation('grammar_practice', item.id, '&restart=true')}
+                      className="flex-1 py-2.5 rounded-xl font-black text-xs bg-gradient-to-r from-emerald-500 to-teal-500 text-slate-950 hover:brightness-110 transition cursor-pointer"
+                    >
+                      🔄 Ôn lại
+                    </button>
+                  </div>
+                )}
+              </div>
+            </Interactive3DCard>
+          );
+        })}
       </div>
     );
   };
@@ -1837,7 +2038,6 @@ export default function HomePage() {
 
     return (
       <div className="flex flex-col gap-5">
-        {/* THANH TIẾN ĐỘ & BỘ LỌC CỦA CHẾ ĐỘ HIỆN TẠI */}
         <div className={`rounded-3xl border p-5 shadow-sm ${cardSurface}`}>
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
             <div>
@@ -1901,7 +2101,6 @@ export default function HomePage() {
           </div>
         </div>
 
-        {/* LƯỚI 13 THẺ VOCAB DECK 3D */}
         {filteredList.length === 0 ? (
           <div className={`rounded-3xl border p-10 text-center ${cardSurface}`}>
             <p className={`text-sm font-bold ${subTextClass}`}>
@@ -1935,86 +2134,393 @@ export default function HomePage() {
     );
   };
 
+  // --- DANH SÁCH THẺ TỪNG PART TRONG MỤC BÀI TẬP ---
   const renderExercisePartCards = (skillKey) => {
     if (loadingProgress) return <LoadingSkeleton darkMode={darkMode} />;
     const parts = EXERCISE_PARTS[skillKey] || [];
     const dataList = buildDisplayData(parts, 'exercise');
 
     return (
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-5 mt-4 w-full">
-        {dataList.map((part) => (
-          <div key={part.key} className={`w-full min-h-[165px] rounded-2xl border shadow-sm p-5 flex flex-col justify-between hover:shadow-md transition duration-200 ${cardSurface}`}>
-            <div className="mb-3">
-              <div className="flex items-center justify-between gap-2 mb-1">
-                <span className="text-[10px] font-black text-emerald-500 bg-emerald-500/15 px-2 py-0.5 rounded uppercase">
-                  {skillKey === 'listening' ? 'Listening' : 'Reading'}
-                </span>
-                {part.key !== 'grammar_list' && renderStatusLabel(part.status, 'lesson')}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-5 mt-4 w-full">
+        {dataList.map((part, idx) => {
+          const isGrammarHub = part.key === 'grammar_list';
+          const isCompleted = !isGrammarHub && part.status === 'completed';
+          const isInProgress = !isGrammarHub && part.status === 'in_progress';
+
+          // Nếu là mục Luyện tập Ngữ pháp, tính số bài đã xong trong 13 chuyên đề
+          const grammarDoneCount = isGrammarHub
+            ? GRAMMAR_TOPICS.filter((g) => userProgress[`exercise_grammar_practice_${g.id}`]?.status === 'completed').length
+            : 0;
+
+          const pct = isGrammarHub
+            ? Math.round((grammarDoneCount / 13) * 100)
+            : isCompleted
+            ? 100
+            : isInProgress
+            ? 45
+            : 0;
+
+          return (
+            <Interactive3DCard
+              key={part.key}
+              glowRgb={part.glowRgb}
+              isHighlighted={isCompleted || (isGrammarHub && grammarDoneCount === 13)}
+              darkMode={darkMode}
+              className="p-6 flex flex-col justify-between gap-4"
+            >
+              <span
+                className={`pointer-events-none absolute -right-2 -top-4 text-7xl font-black tracking-tighter select-none transition-transform duration-300 group-hover:scale-110 ${
+                  darkMode ? 'text-white/[0.04]' : 'text-slate-900/[0.045]'
+                }`}
+              >
+                0{idx + 1}
+              </span>
+
+              <div className="relative z-10">
+                <div className="flex items-start justify-between gap-3 mb-3">
+                  <div className="flex items-center gap-3.5">
+                    <div
+                      className={`w-12 h-12 rounded-2xl flex items-center justify-center text-2xl border shrink-0 transition-transform duration-300 group-hover:scale-110 ${
+                        isCompleted
+                          ? 'bg-emerald-500/20 border-emerald-400/40'
+                          : darkMode
+                          ? 'bg-white/5 border-white/10'
+                          : 'bg-slate-100 border-slate-200/80'
+                      }`}
+                    >
+                      {part.icon}
+                    </div>
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <span className="text-[10px] font-black uppercase tracking-widest text-emerald-500">
+                          {part.code}
+                        </span>
+                        <span
+                          className={`text-[10px] font-bold px-2 py-0.5 rounded-md ${
+                            darkMode ? 'bg-white/10 text-slate-300' : 'bg-slate-100 text-slate-600'
+                          }`}
+                        >
+                          {skillKey === 'listening' ? 'Listening' : 'Reading'}
+                        </span>
+                      </div>
+                      <h3 className={`font-black text-base sm:text-lg mt-0.5 ${headingTextClass}`}>
+                        {part.label}
+                      </h3>
+                      <p className={`text-xs font-medium ${subTextClass}`}>{part.detail}</p>
+                    </div>
+                  </div>
+
+                  {!isGrammarHub && renderStatusLabel(part.status, 'lesson')}
+                </div>
+
+                <div
+                  className={`mt-2 px-3.5 py-2 rounded-xl border text-xs font-semibold ${
+                    darkMode
+                      ? 'bg-slate-950/70 border-white/10 text-slate-300'
+                      : 'bg-slate-50 border-slate-200/80 text-slate-600'
+                  }`}
+                >
+                  {part.format}
+                </div>
+
+                <div className="mt-4">
+                  <div className="flex justify-between text-[11px] font-extrabold mb-1">
+                    <span className={subTextClass}>
+                      {isGrammarHub ? 'Chinh phục chuyên đề' : 'Tiến độ luyện tập'}
+                    </span>
+                    <span className="text-emerald-500">
+                      {isGrammarHub ? `${grammarDoneCount}/13 bài (${pct}%)` : `${pct}%`}
+                    </span>
+                  </div>
+                  <div className={`w-full h-1.5 rounded-full overflow-hidden ${darkMode ? 'bg-white/10' : 'bg-slate-200'}`}>
+                    <div
+                      className="h-full rounded-full bg-gradient-to-r from-emerald-400 to-cyan-400 transition-all duration-700"
+                      style={{ width: `${Math.max(pct, pct > 0 ? 6 : 0)}%` }}
+                    />
+                  </div>
+                </div>
               </div>
-              <h3 className={`font-bold text-base mt-2 ${headingTextClass}`}>{part.label}</h3>
-              <p className={`text-xs mt-0.5 ${subTextClass}`}>{part.detail}</p>
-            </div>
-            <div className={`mt-auto pt-3 border-t flex flex-col gap-2 ${darkMode ? 'border-white/10' : 'border-slate-100'}`}>
-              {part.key === 'grammar_list' ? (
-                <button onClick={() => handleExerciseNavigation(part.key)} className={`w-full py-2.5 rounded-xl font-bold text-xs transition-all cursor-pointer ${darkMode ? 'bg-emerald-500 text-slate-950 hover:bg-emerald-400' : 'bg-slate-900 text-white hover:bg-emerald-600'}`}>Mở danh sách 13 chuyên đề →</button>
-              ) : part.status === 'not_started' ? (
-                <button onClick={() => handleExerciseNavigation(part.key)} className={`w-full py-2.5 rounded-xl font-bold text-xs transition-all cursor-pointer ${darkMode ? 'bg-emerald-500 text-slate-950 hover:bg-emerald-400' : 'bg-slate-900 text-white hover:bg-emerald-600'}`}>Làm bài</button>
-              ) : part.status === 'in_progress' ? (
-                <div className="flex gap-2">
-                  <button onClick={() => handleExerciseNavigation(part.key, '&resume=true')} className="flex-1 py-2.5 rounded-xl font-bold text-xs bg-amber-500 text-white hover:bg-amber-600 transition-all cursor-pointer">Tiếp tục làm</button>
-                  <button onClick={() => handleExerciseNavigation(part.key, '&restart=true')} className={`flex-1 py-2.5 rounded-xl font-bold text-xs transition-all cursor-pointer ${darkMode ? 'bg-white/10 text-slate-200 hover:bg-white/20' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}>Làm lại</button>
-                </div>
-              ) : (
-                <div className="flex gap-2">
-                  <button onClick={() => openHistoryModal(part.label, part.detail, part.targetLessonId, () => handleExerciseNavigation(part.key, '&restart=true'))} className={`flex-1 py-2.5 rounded-xl font-bold text-xs border transition-all cursor-pointer ${darkMode ? 'border-white/15 text-slate-200 hover:bg-white/10' : 'border-slate-200 text-slate-600 hover:bg-slate-50'}`}>Kết quả</button>
-                  <button onClick={() => handleExerciseNavigation(part.key, '&restart=true')} className="flex-1 py-2.5 rounded-xl font-bold text-xs bg-emerald-600 text-white hover:bg-emerald-500 transition-all cursor-pointer">Ôn lại</button>
-                </div>
-              )}
-            </div>
-          </div>
-        ))}
+
+              <div className={`relative z-10 pt-3 border-t ${darkMode ? 'border-white/10' : 'border-slate-100'}`}>
+                {isGrammarHub ? (
+                  <button
+                    onClick={() => handleExerciseNavigation(part.key)}
+                    className="w-full py-3 rounded-xl font-black text-xs bg-gradient-to-r from-violet-500 to-indigo-500 hover:brightness-110 text-white shadow-sm transition active:scale-95 cursor-pointer"
+                  >
+                    ⚡ Mở 13 chuyên đề Sinh tồn →
+                  </button>
+                ) : part.status === 'not_started' ? (
+                  <button
+                    onClick={() => handleExerciseNavigation(part.key)}
+                    className="w-full py-3 rounded-xl font-black text-xs bg-gradient-to-r from-emerald-500 to-teal-500 hover:brightness-110 text-slate-950 shadow-sm transition active:scale-95 cursor-pointer"
+                  >
+                    🚀 Bắt đầu luyện tập
+                  </button>
+                ) : part.status === 'in_progress' ? (
+                  <div className="flex gap-2">
+                    <button
+                      onClick={() => handleExerciseNavigation(part.key, '&resume=true')}
+                      className="flex-1 py-3 rounded-xl font-black text-xs bg-amber-500 hover:bg-amber-400 text-slate-950 transition cursor-pointer"
+                    >
+                      Tiếp tục làm →
+                    </button>
+                    <button
+                      onClick={() => handleExerciseNavigation(part.key, '&restart=true')}
+                      className={`py-3 px-4 rounded-xl font-bold text-xs transition cursor-pointer ${
+                        darkMode ? 'bg-white/10 text-slate-200 hover:bg-white/20' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                      }`}
+                    >
+                      Làm lại
+                    </button>
+                  </div>
+                ) : (
+                  <div className="flex gap-2">
+                    <button
+                      onClick={() =>
+                        openHistoryModal(part.label, part.detail, part.targetLessonId, () =>
+                          handleExerciseNavigation(part.key, '&restart=true')
+                        )
+                      }
+                      className={`flex-1 py-3 rounded-xl font-extrabold text-xs border transition cursor-pointer ${
+                        darkMode ? 'bg-white/5 border-white/15 text-slate-200 hover:bg-white/15' : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
+                      }`}
+                    >
+                      📊 Xem kết quả
+                    </button>
+                    <button
+                      onClick={() => handleExerciseNavigation(part.key, '&restart=true')}
+                      className="flex-1 py-3 rounded-xl font-black text-xs bg-gradient-to-r from-emerald-500 to-teal-500 hover:brightness-110 text-slate-950 transition cursor-pointer"
+                    >
+                      🔄 Ôn luyện lại
+                    </button>
+                  </div>
+                )}
+              </div>
+            </Interactive3DCard>
+          );
+        })}
       </div>
     );
   };
 
+  // --- DANH SÁCH 10 ĐỀ THI THỬ TRONG TỪNG BỘ SÁCH ---
   const renderExamTestCards = (bookKey) => {
     if (loadingProgress) return <LoadingSkeleton darkMode={darkMode} />;
 
+    const bookInfo = EXAM_BOOKS.find((b) => b.key === bookKey);
     const tests = Array.from({ length: 10 }, (_, i) => ({
       id: i + 1,
-      key: `${bookKey}_test_${i + 1}`
+      key: `${bookKey}_test_${i + 1}`,
     }));
 
     const dataList = buildDisplayData(tests, 'exam');
+    const completedCount = dataList.filter((t) => t.status === 'completed').length;
+    const inProgressCount = dataList.filter((t) => t.status === 'in_progress').length;
+    const notStartedCount = dataList.filter((t) => t.status === 'not_started').length;
+    const totalPct = Math.round((completedCount / 10) * 100);
+
+    const filterTabs = [
+      { key: 'all', label: `Tất cả (10)` },
+      { key: 'not_started', label: `Chưa thi (${notStartedCount})` },
+      { key: 'in_progress', label: `Đang thi (${inProgressCount})` },
+      { key: 'completed', label: `Đã xong (${completedCount})` },
+    ];
+
+    const filteredTests = dataList.filter(
+      (t) => examFilter === 'all' || t.status === examFilter
+    );
 
     return (
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 mt-4 w-full">
-        {dataList.map((test) => (
-          <div key={test.key} className={`w-full min-h-[165px] rounded-2xl border shadow-sm p-5 flex flex-col justify-between hover:shadow-lg transition duration-200 group ${cardSurface}`}>
-            <div className="mb-3">
-              <div className="flex justify-between items-center">
-                <span className={`text-[10px] font-black px-2.5 py-0.5 rounded uppercase ${darkMode ? 'bg-white/10 text-slate-300' : 'bg-slate-100 text-slate-600'}`}>{bookKey}</span>
-                {renderStatusLabel(test.status, 'exam')}
+      <div className="flex flex-col gap-5">
+        {/* HEADER TIẾN ĐỘ BỘ ĐỀ + BỘ LỌC */}
+        <div className={`rounded-3xl border p-5 shadow-sm ${cardSurface}`}>
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div>
+              <div className="flex items-center gap-2 mb-1.5">
+                <button
+                  onClick={() => {
+                    setExamBook(null);
+                    setExamFilter('all');
+                  }}
+                  className={`text-xs font-extrabold hover:text-emerald-500 transition cursor-pointer ${subTextClass}`}
+                >
+                  ← Quay lại danh sách Bộ đề
+                </button>
+                <span className="text-xs opacity-40">/</span>
+                <span className="text-[11px] font-black uppercase tracking-wider text-emerald-500">
+                  {bookInfo?.level}
+                </span>
               </div>
-              <h3 className={`font-black text-base mt-2.5 ${headingTextClass}`}>Đề thi thử số {test.id}</h3>
-              <p className={`text-[11px] mt-0.5 font-semibold ${subTextClass}`}>200 câu • 120 phút • Chuẩn IIG</p>
-              {test.status === 'completed' && test.progressData?.score !== undefined && (
-                <p className="text-xs font-extrabold text-emerald-500 mt-1.5">
-                  Điểm lần gần nhất: {test.progressData.score}/200 câu đúng
-                </p>
-              )}
+              <h2 className={`text-xl md:text-2xl font-black tracking-tight flex items-center gap-2 ${headingTextClass}`}>
+                <span>{bookInfo?.icon}</span>
+                <span>Bộ đề {bookInfo?.label} — Phòng Thi Chuẩn IIG</span>
+              </h2>
+              <p className={`text-xs mt-1 ${subTextClass}`}>{bookInfo?.desc}</p>
             </div>
 
-            <div className={`mt-auto pt-3 border-t ${darkMode ? 'border-white/10' : 'border-slate-100'}`}>
-              <button
-                onClick={() => setSelectedTest({ bookKey, testId: test.id })}
-                className={`w-full py-2.5 rounded-xl font-bold text-xs transition-all shadow-sm active:scale-95 cursor-pointer ${darkMode ? 'bg-emerald-500 text-slate-950 hover:bg-emerald-400' : 'bg-slate-900 text-white hover:bg-emerald-600'}`}
-              >
-                {test.status === 'completed' ? 'Thi lại đề này' : test.status === 'in_progress' ? 'Tiếp tục thi' : 'Bắt đầu làm đề'}
-              </button>
+            <div className="min-w-[200px]">
+              <div className="flex justify-between items-center text-xs font-extrabold mb-1.5">
+                <span className={subTextClass}>Đã hoàn thành bộ đề</span>
+                <span className="text-emerald-500">
+                  {completedCount}/10 đề ({totalPct}%)
+                </span>
+              </div>
+              <div className={`w-full h-2.5 rounded-full overflow-hidden ${darkMode ? 'bg-white/10' : 'bg-slate-200'}`}>
+                <div
+                  className="h-full bg-gradient-to-r from-amber-400 to-emerald-400 rounded-full transition-all duration-700"
+                  style={{ width: `${Math.max(totalPct, completedCount > 0 ? 8 : 0)}%` }}
+                />
+              </div>
             </div>
           </div>
-        ))}
+
+          <div className={`flex flex-wrap gap-2 mt-4 pt-4 border-t ${darkMode ? 'border-white/10' : 'border-slate-100'}`}>
+            {filterTabs.map((tab) => {
+              const isActive = examFilter === tab.key;
+              return (
+                <button
+                  key={tab.key}
+                  onClick={() => setExamFilter(tab.key)}
+                  className={`px-3.5 py-1.5 rounded-xl text-xs font-extrabold transition cursor-pointer ${
+                    isActive
+                      ? 'bg-emerald-600 text-white shadow-xs'
+                      : darkMode
+                      ? 'bg-white/5 text-slate-400 hover:bg-white/10 hover:text-white'
+                      : 'bg-slate-100 text-slate-600 hover:bg-slate-200/70'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* LƯỚI 10 THẺ ĐỀ THI THỬ 3D */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 w-full">
+          {filteredTests.map((test) => {
+            const isCompleted = test.status === 'completed';
+            const isInProgress = test.status === 'in_progress';
+            const formattedNum = String(test.id).padStart(2, '0');
+            const rawScore = test.progressData?.score ?? 0;
+            const estToeic = isCompleted ? Math.min(990, Math.round((rawScore / 200) * 990 / 5) * 5) : 0;
+            const scorePct = isCompleted ? Math.min(100, Math.round((rawScore / 200) * 100)) : isInProgress ? 40 : 0;
+
+            return (
+              <Interactive3DCard
+                key={test.key}
+                glowRgb={isCompleted ? '251, 191, 36' : bookInfo?.glowRgb || '16, 185, 129'}
+                isHighlighted={isCompleted}
+                darkMode={darkMode}
+                className="p-5 flex flex-col justify-between gap-4"
+              >
+                <span
+                  className={`pointer-events-none absolute -right-2 -top-4 text-7xl font-black tracking-tighter select-none transition-transform duration-300 group-hover:scale-110 ${
+                    isCompleted
+                      ? darkMode
+                        ? 'text-amber-400/[0.08]'
+                        : 'text-amber-500/[0.10]'
+                      : darkMode
+                      ? 'text-white/[0.04]'
+                      : 'text-slate-900/[0.045]'
+                  }`}
+                >
+                  {formattedNum}
+                </span>
+
+                <div className="relative z-10">
+                  <div className="flex items-start justify-between gap-2 mb-3">
+                    <div className="flex items-center gap-3">
+                      <div
+                        className={`w-11 h-11 rounded-2xl flex items-center justify-center text-xl border shrink-0 transition-transform duration-300 group-hover:scale-110 ${
+                          isCompleted
+                            ? 'bg-amber-400/20 border-amber-400/40'
+                            : darkMode
+                            ? 'bg-white/5 border-white/10'
+                            : 'bg-slate-100 border-slate-200/80'
+                        }`}
+                      >
+                        {isCompleted ? '🏆' : '🎯'}
+                      </div>
+                      <div>
+                        <span className="text-[10px] font-black uppercase tracking-widest text-emerald-500">
+                          {bookInfo?.label} • TEST {formattedNum}
+                        </span>
+                        <h3 className={`font-black text-base mt-0.5 ${headingTextClass}`}>
+                          Đề thi thử số {test.id}
+                        </h3>
+                        <p className={`text-[11px] font-semibold ${subTextClass}`}>
+                          200 câu • 120 phút • Listening & Reading
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Khung hiển thị điểm số / quy đổi điểm TOEIC */}
+                  <div
+                    className={`mt-2 px-3 py-2 rounded-xl border text-[11px] font-bold flex items-center justify-between ${
+                      isCompleted
+                        ? darkMode
+                          ? 'bg-amber-500/10 border-amber-400/30 text-amber-300'
+                          : 'bg-amber-50 border-amber-200 text-amber-800'
+                        : darkMode
+                        ? 'bg-slate-950/70 border-white/10 text-slate-400'
+                        : 'bg-slate-50 border-slate-200/80 text-slate-500'
+                    }`}
+                  >
+                    {isCompleted ? (
+                      <>
+                        <span>Đúng: {rawScore}/200 câu</span>
+                        <span className="font-black text-emerald-400">~{estToeic} / 990</span>
+                      </>
+                    ) : isInProgress ? (
+                      <span className="text-sky-400">⏳ Đang làm dở bài thi...</span>
+                    ) : (
+                      <span>Sẵn sàng • Chế độ Full Test / Practice</span>
+                    )}
+                  </div>
+
+                  {/* Thanh đo kết quả */}
+                  <div className="mt-3.5">
+                    <div className="flex justify-between text-[11px] font-extrabold mb-1">
+                      <span className={subTextClass}>{isCompleted ? 'Tỷ lệ chính xác' : 'Trạng thái'}</span>
+                      <span className={isCompleted ? 'text-amber-400' : isInProgress ? 'text-sky-400' : subTextClass}>
+                        {isCompleted ? `${scorePct}%` : isInProgress ? 'Đang thi' : 'Chưa thi'}
+                      </span>
+                    </div>
+                    <div className={`w-full h-1.5 rounded-full overflow-hidden ${darkMode ? 'bg-white/10' : 'bg-slate-200'}`}>
+                      <div
+                        className={`h-full rounded-full transition-all duration-700 ${
+                          isCompleted
+                            ? 'bg-gradient-to-r from-amber-400 to-emerald-400'
+                            : isInProgress
+                            ? 'bg-sky-400'
+                            : 'bg-transparent'
+                        }`}
+                        style={{ width: `${scorePct}%` }}
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                <div className={`relative z-10 pt-3 border-t ${darkMode ? 'border-white/10' : 'border-slate-100'}`}>
+                  <button
+                    onClick={() => setSelectedTest({ bookKey, testId: test.id })}
+                    className={`w-full py-2.5 rounded-xl font-black text-xs shadow-xs transition active:scale-95 cursor-pointer ${
+                      isCompleted
+                        ? 'bg-gradient-to-r from-amber-400 to-emerald-400 text-slate-950 hover:brightness-110'
+                        : isInProgress
+                        ? 'bg-sky-500 text-slate-950 hover:bg-sky-400'
+                        : 'bg-gradient-to-r from-emerald-500 to-teal-500 text-slate-950 hover:brightness-110'
+                    }`}
+                  >
+                    {isCompleted ? '🔄 Thi lại đề này' : isInProgress ? '▶️ Tiếp tục thi' : '🚀 Bắt đầu làm đề'}
+                  </button>
+                </div>
+              </Interactive3DCard>
+            );
+          })}
+        </div>
       </div>
     );
   };
@@ -2505,19 +3011,36 @@ export default function HomePage() {
               <h2 className={`text-xl font-black mb-1 ${headingTextClass}`}>Từ vựng TOEIC (Vocabulary)</h2>
               <p className={`text-xs md:text-sm mb-6 ${subTextClass}`}>Chọn phương pháp học và trò chơi tương tác để ghi nhớ từ vựng.</p>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                {VOCAB_SUBMENU.map((sub) => (
-                  <button
+                {VOCAB_SUBMENU.map((sub, idx) => (
+                  <Interactive3DCard
                     key={sub.key}
+                    glowRgb={sub.glowRgb}
+                    darkMode={darkMode}
                     onClick={() => {
                       setVocabSubMenu(sub.key);
                       setVocabFilter('all');
                     }}
-                    className={`flex flex-col items-start gap-2 p-5 rounded-2xl border shadow-sm hover:shadow-md transition duration-200 text-left group cursor-pointer ${cardSurface}`}
+                    className="p-5 flex flex-col justify-between gap-3 cursor-pointer"
                   >
-                    <span className="text-2xl group-hover:scale-110 transition-transform">{sub.icon}</span>
-                    <span className={`font-bold text-sm mt-1 ${headingTextClass}`}>{sub.label}</span>
-                    <span className={`text-xs ${subTextClass}`}>{sub.desc}</span>
-                  </button>
+                    <span
+                      className={`pointer-events-none absolute -right-2 -top-4 text-7xl font-black tracking-tighter select-none transition-transform duration-300 group-hover:scale-110 ${
+                        darkMode ? 'text-white/[0.04]' : 'text-slate-900/[0.045]'
+                      }`}
+                    >
+                      0{idx + 1}
+                    </span>
+                    <div className="relative z-10">
+                      <div className={`w-11 h-11 rounded-2xl flex items-center justify-center text-2xl border mb-3 group-hover:scale-110 transition-transform ${darkMode ? 'bg-white/5 border-white/10' : 'bg-slate-100 border-slate-200/80'}`}>
+                        {sub.icon}
+                      </div>
+                      <span className={`font-black text-base block ${headingTextClass}`}>{sub.label}</span>
+                      <span className={`text-xs mt-1 block ${subTextClass}`}>{sub.desc}</span>
+                    </div>
+                    <div className="relative z-10 pt-2 flex items-center justify-between text-[11px] font-extrabold text-emerald-500">
+                      <span>13 chủ đề thiết yếu</span>
+                      <span>Mở chế độ →</span>
+                    </div>
+                  </Interactive3DCard>
                 ))}
               </div>
             </div>
@@ -2529,19 +3052,102 @@ export default function HomePage() {
       case 'Bài tập':
         if (!exerciseSkill) {
           return (
-            <div>
-              <h2 className={`text-xl font-black mb-1 ${headingTextClass}`}>Luyện tập theo kỹ năng (Exercises)</h2>
-              <p className={`text-xs md:text-sm mb-6 ${subTextClass}`}>Rèn luyện chuyên sâu từng Part của bài thi TOEIC.</p>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-5 max-w-2xl">
-                {EXERCISE_SKILLS.map((skill) => (
-                  <button key={skill.key} onClick={() => setExerciseSkill(skill.key)} className={`flex flex-col items-start gap-2 p-6 rounded-2xl border shadow-sm hover:shadow-md transition duration-200 text-left group cursor-pointer ${cardSurface}`}>
-                    <span className="text-3xl group-hover:scale-110 transition-transform">{skill.icon}</span>
-                    <span className={`font-bold text-base mt-1 ${headingTextClass}`}>{skill.label}</span>
-                    <span className={`text-xs ${subTextClass}`}>
-                      {skill.key === 'listening' ? 'Nghe chép chính tả Part 1 - 4' : 'Trắc nghiệm Part 5 - 7 & Ngữ pháp'}
-                    </span>
-                  </button>
-                ))}
+            <div className="flex flex-col gap-5">
+              <div>
+                <div className="inline-flex items-center gap-1.5 text-[10px] font-black uppercase tracking-wider text-emerald-500 bg-emerald-500/15 px-2.5 py-0.5 rounded-full mb-1.5">
+                  <span>✍️ Luyện Chuyên Sâu Từng Phần</span>
+                </div>
+                <h2 className={`text-xl md:text-2xl font-black ${headingTextClass}`}>
+                  Luyện tập theo kỹ năng (Exercises)
+                </h2>
+                <p className={`text-xs md:text-sm mt-1 ${subTextClass}`}>
+                  Chọn kỹ năng Nghe hoặc Đọc để rèn luyện phản xạ từng Part chuẩn cấu trúc TOEIC.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                {EXERCISE_SKILLS.map((skill) => {
+                  const doneCount =
+                    skill.key === 'listening'
+                      ? EXERCISE_PARTS.listening.filter(
+                          (p) => userProgress[`exercise_${p.key}`]?.status === 'completed'
+                        ).length
+                      : EXERCISE_PARTS.reading
+                          .filter((p) => p.key !== 'grammar_list')
+                          .filter((p) => userProgress[`exercise_${p.key}`]?.status === 'completed').length +
+                        GRAMMAR_TOPICS.filter(
+                          (g) => userProgress[`exercise_grammar_practice_${g.id}`]?.status === 'completed'
+                        ).length;
+
+                  const pct = Math.min(100, Math.round((doneCount / skill.totalItems) * 100));
+
+                  return (
+                    <Interactive3DCard
+                      key={skill.key}
+                      glowRgb={skill.glowRgb}
+                      darkMode={darkMode}
+                      onClick={() => setExerciseSkill(skill.key)}
+                      className="p-6 sm:p-7 flex flex-col justify-between gap-5 cursor-pointer"
+                    >
+                      <span
+                        className={`pointer-events-none absolute -right-2 -top-4 text-7xl font-black tracking-tighter select-none transition-transform duration-300 group-hover:scale-110 ${
+                          darkMode ? 'text-white/[0.04]' : 'text-slate-900/[0.045]'
+                        }`}
+                      >
+                        {skill.watermark}
+                      </span>
+
+                      <div className="relative z-10">
+                        <div className="flex items-center gap-3.5 mb-4">
+                          <div
+                            className={`w-14 h-14 rounded-2xl flex items-center justify-center text-3xl border shrink-0 group-hover:scale-110 transition-transform ${
+                              darkMode ? 'bg-white/5 border-white/10' : 'bg-slate-100 border-slate-200/80'
+                            }`}
+                          >
+                            {skill.icon}
+                          </div>
+                          <div>
+                            <span className="text-[10px] font-black uppercase tracking-widest text-emerald-500">
+                              {skill.badge}
+                            </span>
+                            <h3 className={`font-black text-xl mt-0.5 ${headingTextClass}`}>{skill.label}</h3>
+                            <p className={`text-xs font-medium ${subTextClass}`}>{skill.subtitle}</p>
+                          </div>
+                        </div>
+
+                        <div
+                          className={`px-3.5 py-2.5 rounded-xl border text-xs font-semibold ${
+                            darkMode
+                              ? 'bg-slate-950/70 border-white/10 text-slate-300'
+                              : 'bg-slate-50 border-slate-200/80 text-slate-600'
+                          }`}
+                        >
+                          {skill.highlight}
+                        </div>
+
+                        <div className="mt-4">
+                          <div className="flex justify-between text-xs font-extrabold mb-1.5">
+                            <span className={subTextClass}>Tiến độ hoàn thành</span>
+                            <span className="text-emerald-500">
+                              {doneCount}/{skill.totalItems} mục ({pct}%)
+                            </span>
+                          </div>
+                          <div className={`w-full h-2 rounded-full overflow-hidden ${darkMode ? 'bg-white/10' : 'bg-slate-200'}`}>
+                            <div
+                              className="h-full rounded-full bg-gradient-to-r from-emerald-400 to-cyan-400 transition-all duration-700"
+                              style={{ width: `${Math.max(pct, doneCount > 0 ? 6 : 0)}%` }}
+                            />
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className={`relative z-10 pt-3 border-t flex items-center justify-between text-xs font-black text-emerald-500 ${darkMode ? 'border-white/10' : 'border-slate-100'}`}>
+                        <span>Chọn Part luyện tập</span>
+                        <span className="group-hover:translate-x-1 transition-transform">Vào luyện ngay →</span>
+                      </div>
+                    </Interactive3DCard>
+                  );
+                })}
               </div>
             </div>
           );
@@ -2570,34 +3176,103 @@ export default function HomePage() {
       case 'Luyện đề':
         if (!examBook) {
           return (
-            <div>
-              <h2 className={`text-xl font-black mb-1 ${headingTextClass}`}>Phòng thi thử chuẩn IIG (Full-Test)</h2>
-              <p className={`text-xs md:text-sm mb-6 ${subTextClass}`}>Chọn bộ đề thi thử gồm đầy đủ 200 câu Nghe & Đọc có giải thích chi tiết.</p>
+            <div className="flex flex-col gap-5">
+              <div>
+                <div className="inline-flex items-center gap-1.5 text-[10px] font-black uppercase tracking-wider text-emerald-500 bg-emerald-500/15 px-2.5 py-0.5 rounded-full mb-1.5">
+                  <span>🎯 50 Đề Thi Thử Full-Test 200 Câu</span>
+                </div>
+                <h2 className={`text-xl md:text-2xl font-black ${headingTextClass}`}>
+                  Phòng thi thử chuẩn IIG (Full-Test)
+                </h2>
+                <p className={`text-xs md:text-sm mt-1 ${subTextClass}`}>
+                  Chọn bộ đề thi thử gồm đầy đủ 200 câu Nghe & Đọc có giải thích chi tiết và quy đổi điểm 990.
+                </p>
+              </div>
+
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-                {EXAM_BOOKS.map((book) => (
-                  <button key={book.key} onClick={() => setExamBook(book.key)} className={`flex flex-col items-start gap-2 p-5 rounded-2xl border shadow-sm hover:shadow-md transition duration-200 text-left group cursor-pointer ${cardSurface}`}>
-                    <span className="text-3xl group-hover:scale-110 transition-transform">{book.icon}</span>
-                    <span className={`font-black text-base mt-1 ${headingTextClass}`}>{book.label}</span>
-                    <span className={`text-xs ${subTextClass}`}>{book.desc}</span>
-                  </button>
-                ))}
+                {EXAM_BOOKS.map((book, idx) => {
+                  const doneInBook = Array.from({ length: 10 }, (_, i) => i + 1).filter(
+                    (id) => userProgress[`exam_${book.key}_test_${id}`]?.status === 'completed'
+                  ).length;
+                  const pct = Math.round((doneInBook / 10) * 100);
+
+                  return (
+                    <Interactive3DCard
+                      key={book.key}
+                      glowRgb={book.glowRgb}
+                      isHighlighted={doneInBook === 10}
+                      darkMode={darkMode}
+                      onClick={() => {
+                        setExamBook(book.key);
+                        setExamFilter('all');
+                      }}
+                      className="p-5 flex flex-col justify-between gap-4 cursor-pointer"
+                    >
+                      <span
+                        className={`pointer-events-none absolute -right-2 -top-4 text-7xl font-black tracking-tighter select-none transition-transform duration-300 group-hover:scale-110 ${
+                          darkMode ? 'text-white/[0.04]' : 'text-slate-900/[0.045]'
+                        }`}
+                      >
+                        0{idx + 1}
+                      </span>
+
+                      <div className="relative z-10">
+                        <div className="flex items-center gap-3 mb-3">
+                          <div
+                            className={`w-12 h-12 rounded-2xl flex items-center justify-center text-2xl border shrink-0 group-hover:scale-110 transition-transform ${
+                              darkMode ? 'bg-white/5 border-white/10' : 'bg-slate-100 border-slate-200/80'
+                            }`}
+                          >
+                            {book.icon}
+                          </div>
+                          <div>
+                            <span className="text-[10px] font-black uppercase tracking-widest text-emerald-500">
+                              {book.level}
+                            </span>
+                            <h3 className={`font-black text-lg mt-0.5 ${headingTextClass}`}>{book.label}</h3>
+                          </div>
+                        </div>
+
+                        <p className={`text-xs leading-relaxed ${subTextClass}`}>{book.desc}</p>
+
+                        <div
+                          className={`mt-3 px-3 py-1.5 rounded-xl border text-[11px] font-bold ${
+                            darkMode
+                              ? 'bg-slate-950/70 border-white/10 text-slate-300'
+                              : 'bg-slate-50 border-slate-200/80 text-slate-600'
+                          }`}
+                        >
+                          {book.highlight}
+                        </div>
+
+                        <div className="mt-3.5">
+                          <div className="flex justify-between text-[11px] font-extrabold mb-1">
+                            <span className={subTextClass}>Tiến độ bộ sách</span>
+                            <span className="text-emerald-500">
+                              {doneInBook}/10 đề ({pct}%)
+                            </span>
+                          </div>
+                          <div className={`w-full h-1.5 rounded-full overflow-hidden ${darkMode ? 'bg-white/10' : 'bg-slate-200'}`}>
+                            <div
+                              className="h-full rounded-full bg-gradient-to-r from-emerald-400 to-amber-400 transition-all duration-700"
+                              style={{ width: `${Math.max(pct, doneInBook > 0 ? 8 : 0)}%` }}
+                            />
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className={`relative z-10 pt-3 border-t flex items-center justify-between text-xs font-black text-emerald-500 ${darkMode ? 'border-white/10' : 'border-slate-100'}`}>
+                        <span>10 Full Tests</span>
+                        <span className="group-hover:translate-x-1 transition-transform">Mở bộ đề →</span>
+                      </div>
+                    </Interactive3DCard>
+                  );
+                })}
               </div>
             </div>
           );
         } else {
-          const bookInfo = EXAM_BOOKS.find(b => b.key === examBook);
-          return (
-            <div>
-              <div className="flex items-center gap-2 mb-2">
-                <button onClick={() => setExamBook(null)} className={`text-xs font-bold hover:text-emerald-500 transition cursor-pointer ${subTextClass}`}>← Quay lại Bộ đề</button>
-                <span className="text-xs text-slate-400">/</span>
-                <span className="text-xs font-bold text-emerald-500">{bookInfo?.label}</span>
-              </div>
-              <h2 className={`text-xl font-black mb-1 ${headingTextClass}`}>{bookInfo?.icon} Bộ đề {bookInfo?.label}</h2>
-              <p className={`text-xs md:text-sm mb-4 ${subTextClass}`}>Chọn đề khảo sát để vào phòng thi.</p>
-              {renderExamTestCards(examBook)}
-            </div>
-          );
+          return renderExamTestCards(examBook);
         }
 
       default:
@@ -3006,7 +3681,7 @@ export default function HomePage() {
                             setVocabSubMenu(sub.key);
                             setVocabFilter('all');
                           }}
-                          className={`text-left w-full px-3 py-1.5 rounded-lg text-[11px] transition flex items-center gap-1.5 cursor-pointer ${
+                          className={`text-left w-full px-3 py-1.5 rounded-lg text-[11px] transition flex items-center gap-
                             vocabSubMenu === sub.key
                               ? 'bg-emerald-500/15 text-emerald-500 font-bold'
                               : darkMode
@@ -3067,7 +3742,10 @@ export default function HomePage() {
                       {EXAM_BOOKS.map((book) => (
                         <button
                           key={book.key}
-                          onClick={() => setExamBook(book.key)}
+                          onClick={() => {
+                            setExamBook(book.key);
+                            setExamFilter('all');
+                          }}
                           className={`text-left w-full px-3 py-1.5 rounded-lg text-[11px] transition flex items-center gap-1.5 cursor-pointer ${
                             examBook === book.key
                               ? 'bg-emerald-500/15 text-emerald-500 font-bold'
