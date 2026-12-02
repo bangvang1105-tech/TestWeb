@@ -60,11 +60,53 @@ const TYPEWRITER_PHRASES = [
   'cán mốc 990 cùng khầy Băng =)',
 ];
 
+const TARGET_BANDS = [
+  {
+    id: '600+',
+    label: '600+',
+    sub: 'Nền tảng vững',
+    borderGlow: 'border-emerald-400/50 shadow-emerald-500/15',
+    badgeBg: 'bg-emerald-500/20 text-emerald-300 border-emerald-400/40',
+    barColor: 'from-emerald-400 to-teal-400',
+    btnGradient: 'from-emerald-500 via-teal-400 to-emerald-400',
+  },
+  {
+    id: '750+',
+    label: '750+',
+    sub: 'Bứt tốc mục tiêu',
+    borderGlow: 'border-cyan-400/50 shadow-cyan-500/15',
+    badgeBg: 'bg-cyan-500/20 text-cyan-300 border-cyan-400/40',
+    barColor: 'from-cyan-400 to-blue-400',
+    btnGradient: 'from-cyan-400 via-sky-400 to-emerald-400',
+  },
+  {
+    id: '850+',
+    label: '850+',
+    sub: 'Cao thủ săn điểm',
+    borderGlow: 'border-violet-400/50 shadow-violet-500/15',
+    badgeBg: 'bg-violet-500/20 text-violet-300 border-violet-400/40',
+    barColor: 'from-violet-400 to-fuchsia-400',
+    btnGradient: 'from-violet-400 via-fuchsia-400 to-cyan-400',
+  },
+  {
+    id: '990',
+    label: '990 🎯',
+    sub: 'Đỉnh cao tuyệt đối',
+    borderGlow: 'border-amber-400/60 shadow-amber-500/20',
+    badgeBg: 'bg-amber-500/20 text-amber-300 border-amber-400/50',
+    barColor: 'from-amber-400 via-yellow-300 to-orange-400',
+    btnGradient: 'from-amber-400 via-yellow-300 to-emerald-400',
+  },
+];
+
 export default function LoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(true);
+  const [selectedBand, setSelectedBand] = useState('750+');
+  const [focusedField, setFocusedField] = useState(null); // 'email' | 'password' | null
+
   const [error, setError] = useState('');
   const [shakeForm, setShakeForm] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -80,17 +122,19 @@ export default function LoginPage() {
   const [miniStreak, setMiniStreak] = useState(0);
   const [showConfetti, setShowConfetti] = useState(false);
 
-  // 3D Tilt state cho thẻ game
+  // 3D Tilt state cho thẻ game cột trái
   const cardRef = useRef(null);
   const [tilt, setTilt] = useState({ rotateX: 0, rotateY: 0, glowX: 50, glowY: 50 });
 
   const router = useRouter();
 
-  // Khôi phục tài khoản đã lưu
+  // Khôi phục tài khoản & mục tiêu đã lưu
   useEffect(() => {
     if (typeof window !== 'undefined') {
       const savedLogin = localStorage.getItem('rememberedUser');
+      const savedBand = localStorage.getItem('targetBand');
       if (savedLogin) setEmail(savedLogin);
+      if (savedBand) setSelectedBand(savedBand);
     }
   }, []);
 
@@ -115,7 +159,69 @@ export default function LoginPage() {
     return () => clearTimeout(timer);
   }, [charIdx, isDeleting, phraseIdx]);
 
-  // Xử lý hiệu ứng nghiêng 3D theo chuột
+  // Tính toán mức độ sẵn sàng (Readiness Meter 0% -> 100%)
+  const readinessPercent =
+    (email.trim().length > 0 ? 45 : 0) +
+    (password.length > 0 ? 45 : 0) +
+    (selectedBand ? 10 : 0);
+
+  // Tính toán biểu cảm & lời thoại Mascot Khầy Băng theo thao tác
+  const getMascotState = () => {
+    if (loading) {
+      return {
+        emoji: '🚀',
+        bg: 'from-emerald-400 to-cyan-400',
+        bubble: 'Đang mở khóa phòng thi, chuẩn bị chiến thôi!',
+      };
+    }
+    if (error) {
+      return {
+        emoji: '😅',
+        bg: 'from-rose-400 to-orange-400',
+        bubble: 'Úi! Nhầm phím nào rồi sĩ tử ơi, check lại nha!',
+      };
+    }
+    if (focusedField === 'password') {
+      if (showPassword) {
+        return {
+          emoji: '🫣',
+          bg: 'from-amber-400 to-orange-400',
+          bubble: 'Ơ kìa, tự bật chế độ công khai mật khẩu luôn à!',
+        };
+      }
+      return {
+        emoji: '🙈',
+        bg: 'from-violet-400 to-indigo-400',
+        bubble: 'Suỵt! Khầy che mắt lại rồi, không nhìn trộm đâu!',
+      };
+    }
+    if (focusedField === 'email') {
+      return {
+        emoji: '🧐',
+        bg: 'from-cyan-400 to-blue-500',
+        bubble: email.trim()
+          ? `À ha, chào ${email.trim()}! Nhận ra người quen rồi nha 👀`
+          : 'Nhập tên tài khoản của bạn vào đây nhé...',
+      };
+    }
+    if (readinessPercent === 100) {
+      return {
+        emoji: '😎',
+        bg: 'from-amber-400 to-emerald-400',
+        bubble: `Năng lượng 100%! Mục tiêu ${selectedBand} thẳng tiến!`,
+      };
+    }
+    return {
+      emoji: '👋',
+      bg: 'from-emerald-400 to-teal-500',
+      bubble: 'Hé lô sĩ tử! Check-in để vào lớp cùng khầy Băng nào!',
+    };
+  };
+
+  const mascot = getMascotState();
+  const activeBandConfig = TARGET_BANDS.find((b) => b.id === selectedBand) || TARGET_BANDS[1];
+
+  // Xử lý hiệu ứng nghiêng 3D theo chuột cột trái
   const handleMouseMove = (e) => {
     if (!cardRef.current) return;
     const rect = cardRef.current.getBoundingClientRect();
@@ -191,6 +297,7 @@ export default function LoginPage() {
         localStorage.removeItem('rememberedUser');
       }
 
+      localStorage.setItem('targetBand', selectedBand);
       localStorage.setItem('userId', loginKey);
       router.push('/home');
     } catch (err) {
@@ -228,6 +335,10 @@ export default function LoginPage() {
           20%, 60% { transform: translateX(-6px); }
           40%, 80% { transform: translateX(6px); }
         }
+        @keyframes mascotBounce {
+          0%, 100% { transform: translateY(0px); }
+          50% { transform: translateY(-4px); }
+        }
         .animate-marquee-left {
           display: flex;
           width: max-content;
@@ -247,11 +358,13 @@ export default function LoginPage() {
         .animate-shake {
           animation: shakeX 0.45s ease-in-out;
         }
+        .animate-mascot {
+          animation: mascotBounce 2.2s ease-in-out infinite;
+        }
       `}</style>
 
       {/* CỘT TRÁI: SÂN CHƠI TƯƠNG TÁC 3D + MARQUEE CHUYỂN ĐỘNG */}
-      <div className="relative lg:w-[54%] flex flex-col justify-between p-6 sm:p-10 lg:p-12 overflow-hidden border-b lg:border-b-0 lg:border-r border-white/10">
-        {/* Nền Gradient đa tầng + Lưới phát sáng */}
+      <div className="relative lg:w-[53%] flex flex-col justify-between p-6 sm:p-10 lg:p-12 overflow-hidden border-b lg:border-b-0 lg:border-r border-white/10">
         <div className="absolute inset-0 bg-[radial-gradient(circle_at_20%_20%,rgba(16,185,129,0.22),transparent_45%),radial-gradient(circle_at_80%_80%,rgba(56,189,248,0.18),transparent_45%)] pointer-events-none" />
         <div className="absolute inset-0 bg-[linear-gradient(to_right,rgba(255,255,255,0.04)_1px,transparent_1px),linear-gradient(to_bottom,rgba(255,255,255,0.04)_1px,transparent_1px)] bg-[size:40px_40px] pointer-events-none" />
 
@@ -303,7 +416,6 @@ export default function LoginPage() {
             }}
             className="relative rounded-3xl bg-slate-900/80 border border-white/15 p-5 sm:p-6 shadow-2xl backdrop-blur-xl overflow-hidden"
           >
-            {/* Vệt sáng phản chiếu theo con trỏ chuột */}
             <div
               className="pointer-events-none absolute inset-0 opacity-40 transition-opacity duration-300"
               style={{
@@ -311,14 +423,12 @@ export default function LoginPage() {
               }}
             />
 
-            {/* Hiệu ứng pháo giấy khi chọn đúng */}
             {showConfetti && (
               <div className="pointer-events-none absolute inset-0 flex items-center justify-center z-30">
                 <span className="text-4xl animate-confetti">🎉🔥✨🎯</span>
               </div>
             )}
 
-            {/* Header của thẻ Mini-game */}
             <div className="relative z-10 flex items-center justify-between gap-2 mb-4">
               <span className="text-[11px] font-black uppercase tracking-wider px-3 py-1 rounded-full bg-cyan-500/15 text-cyan-300 border border-cyan-400/25">
                 {currentChallenge.tag}
@@ -339,12 +449,10 @@ export default function LoginPage() {
               </div>
             </div>
 
-            {/* Nội dung câu hỏi */}
             <p className="relative z-10 text-sm sm:text-base font-bold text-white leading-relaxed mb-4">
               {currentChallenge.question}
             </p>
 
-            {/* 4 Đáp án bấm trực tiếp */}
             <div className="relative z-10 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               {currentChallenge.options.map((opt, idx) => {
                 const isPicked = selectedOpt === idx;
@@ -374,7 +482,6 @@ export default function LoginPage() {
               })}
             </div>
 
-            {/* Giải thích ngắn khi đã chọn */}
             {selectedOpt !== null && (
               <div className="relative z-10 mt-4 p-3.5 rounded-2xl bg-emerald-950/60 border border-emerald-500/30 text-xs text-emerald-200 flex items-start justify-between gap-3">
                 <div>
@@ -395,7 +502,7 @@ export default function LoginPage() {
           </div>
         </div>
 
-        {/* BĂNG CHUYỀN TỪ VỰNG & BẢNG VINH DANH CHẠY VÔ TẬN */}
+        {/* BĂNG CHUYỀN TỪ VỰNG & BẢNG VINH DANH */}
         <div className="relative z-10 space-y-2.5 pt-2">
           <div className="overflow-hidden [mask-image:linear-gradient(to_right,transparent,black_10%,black_90%,transparent)]">
             <div className="animate-marquee-left gap-3">
@@ -425,122 +532,186 @@ export default function LoginPage() {
         </div>
       </div>
 
-      {/* CỘT PHẢI: KHUNG ĐĂNG NHẬP GLASSMORPHISM HIỆN ĐẠI */}
-      <div className="flex-1 lg:w-[46%] flex flex-col items-center justify-center px-5 py-10 sm:px-10 bg-slate-950 relative">
-        <div className="absolute w-72 h-72 bg-emerald-500/10 rounded-full blur-3xl pointer-events-none" />
+      {/* CỘT PHẢI: TRẠM CHECK-IN LỚP HỌC (MASCOT + TARGET BAND + READINESS METER) */}
+      <div className="flex-1 lg:w-[47%] flex flex-col items-center justify-center px-5 py-10 sm:px-10 bg-slate-950 relative">
+        <div className="absolute w-80 h-80 bg-emerald-500/10 rounded-full blur-3xl pointer-events-none" />
 
-        <div
-          className={`relative z-10 w-full max-w-md rounded-3xl bg-slate-900/90 backdrop-blur-2xl p-7 sm:p-10 shadow-2xl border border-white/10 transition-transform ${
-            shakeForm ? 'animate-shake border-rose-500/60' : ''
-          }`}
-        >
-          <div className="mb-7">
-            <div className="inline-flex items-center gap-1.5 text-[11px] font-black uppercase tracking-widest text-emerald-400 bg-emerald-500/10 border border-emerald-400/20 px-3 py-1 rounded-full mb-3">
-              <span>🚀</span>
-              <span>Student Portal</span>
+        <div className="relative z-10 w-full max-w-md flex flex-col gap-4">
+          {/* 1. MASCOT KHẦY BĂNG PHẢN ỨNG THEO THỜI GIAN THỰC */}
+          <div className="flex items-center gap-3.5 bg-slate-900/90 border border-white/10 rounded-2xl p-3.5 shadow-lg backdrop-blur-xl">
+            <div
+              className={`w-12 h-12 shrink-0 rounded-2xl bg-gradient-to-br ${mascot.bg} flex items-center justify-center text-2xl shadow-md animate-mascot transition-all duration-300`}
+            >
+              {mascot.emoji}
             </div>
-            <h2 className="text-2xl sm:text-3xl font-black tracking-tight text-white">
-              Đăng Nhập Lớp Học
-            </h2>
-            <p className="mt-1.5 text-xs sm:text-sm text-slate-400">
-              Nhập tài khoản học viên để mở khóa kho đề và lưu bảng điểm.
-            </p>
+            <div className="flex-1 min-w-0">
+              <div className="flex items-center gap-1.5 mb-0.5">
+                <span className="text-[11px] font-black uppercase tracking-wider text-emerald-400">
+                  Khầy Băng Bot
+                </span>
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+              </div>
+              <p className="text-xs sm:text-sm font-semibold text-slate-200 leading-snug">
+                {mascot.bubble}
+              </p>
+            </div>
           </div>
 
-          {error && (
-            <div className="mb-5 rounded-2xl bg-rose-500/15 p-3.5 text-xs sm:text-sm font-bold text-rose-300 border border-rose-500/30 flex items-center gap-2.5">
-              <span className="text-base">⚠️</span>
-              <span>{error}</span>
-            </div>
-          )}
-
-          <form onSubmit={handleSubmit} className="space-y-5">
-            <div>
-              <label className="mb-2 block text-xs font-extrabold uppercase tracking-wider text-slate-400">
-                Tên tài khoản
-              </label>
-              <div className="relative group">
-                <span className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-emerald-400 transition-colors">
-                  👤
+          {/* 2. KHUNG FORM ĐĂNG NHẬP ĐỔI MÀU VIỀN THEO TARGET BAND */}
+          <div
+            className={`w-full rounded-3xl bg-slate-900/90 backdrop-blur-2xl p-6 sm:p-8 shadow-2xl border transition-all duration-300 ${
+              shakeForm
+                ? 'animate-shake border-rose-500/70 shadow-rose-500/20'
+                : activeBandConfig.borderGlow
+            }`}
+          >
+            {/* THANH ĐO NĂNG LƯỢNG SẴN SÀNG (READINESS METER) */}
+            <div className="mb-6">
+              <div className="flex items-center justify-between text-[11px] font-extrabold mb-1.5">
+                <span className="text-slate-400 uppercase tracking-wider">Năng lượng Check-in</span>
+                <span className={readinessPercent === 100 ? 'text-amber-300' : 'text-emerald-400'}>
+                  {readinessPercent}% {readinessPercent === 100 ? '⚡ SẴN SÀNG!' : ''}
                 </span>
-                <input
-                  type="text"
-                  required
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="Ví dụ: hocvien01"
-                  className="w-full rounded-2xl border border-white/10 bg-white/5 pl-11 pr-4 py-3.5 text-sm font-semibold text-white placeholder-slate-500 transition focus:bg-white/10 focus:outline-none focus:border-emerald-400 focus:ring-4 focus:ring-emerald-400/15"
+              </div>
+              <div className="w-full h-2 bg-white/10 rounded-full overflow-hidden">
+                <div
+                  className={`h-full rounded-full bg-gradient-to-r ${activeBandConfig.barColor} transition-all duration-500`}
+                  style={{ width: `${readinessPercent}%` }}
                 />
               </div>
             </div>
 
-            <div>
-              <label className="mb-2 block text-xs font-extrabold uppercase tracking-wider text-slate-400">
-                Mật khẩu
-              </label>
-              <div className="relative group">
-                <span className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-emerald-400 transition-colors">
-                  🔒
-                </span>
-                <input
-                  type={showPassword ? 'text' : 'password'}
-                  required
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="••••••••"
-                  className="w-full rounded-2xl border border-white/10 bg-white/5 pl-11 pr-14 py-3.5 text-sm font-semibold text-white placeholder-slate-500 transition focus:bg-white/10 focus:outline-none focus:border-emerald-400 focus:ring-4 focus:ring-emerald-400/15"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-emerald-300 text-xs font-bold px-2 py-1 rounded-lg transition"
-                >
-                  {showPassword ? 'Ẩn' : 'Hiện'}
-                </button>
+            {error && (
+              <div className="mb-5 rounded-2xl bg-rose-500/15 p-3.5 text-xs sm:text-sm font-bold text-rose-300 border border-rose-500/30 flex items-center gap-2.5">
+                <span className="text-base">⚠️</span>
+                <span>{error}</span>
               </div>
+            )}
+
+            <form onSubmit={handleSubmit} className="space-y-4">
+              {/* CHỌN MỤC TIÊU ĐIỂM SỐ (TARGET BAND) */}
+              <div>
+                <div className="flex items-center justify-between mb-2">
+                  <label className="text-[11px] font-extrabold uppercase tracking-wider text-slate-400">
+                    Mục tiêu hôm nay của bạn
+                  </label>
+                  <span className="text-[11px] font-bold text-slate-300">{activeBandConfig.sub}</span>
+                </div>
+                <div className="grid grid-cols-4 gap-2">
+                  {TARGET_BANDS.map((band) => {
+                    const isSelected = selectedBand === band.id;
+                    return (
+                      <button
+                        key={band.id}
+                        type="button"
+                        onClick={() => setSelectedBand(band.id)}
+                        className={`py-2 px-1 rounded-xl border text-xs font-black transition-all cursor-pointer ${
+                          isSelected
+                            ? `${band.badgeBg} scale-[1.03] shadow-sm`
+                            : 'bg-white/5 border-white/10 text-slate-400 hover:bg-white/10 hover:text-white'
+                        }`}
+                      >
+                        {band.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Ô TÊN TÀI KHOẢN */}
+              <div>
+                <label className="mb-1.5 block text-[11px] font-extrabold uppercase tracking-wider text-slate-400">
+                  Tên tài khoản
+                </label>
+                <div className="relative group">
+                  <span className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-emerald-400 transition-colors">
+                    👤
+                  </span>
+                  <input
+                    type="text"
+                    required
+                    value={email}
+                    onFocus={() => setFocusedField('email')}
+                    onBlur={() => setFocusedField(null)}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="Nhập tên tài khoản học viên"
+                    className="w-full rounded-2xl border border-white/10 bg-white/5 pl-11 pr-4 py-3.5 text-sm font-semibold text-white placeholder-slate-500 transition focus:bg-white/10 focus:outline-none focus:border-emerald-400 focus:ring-4 focus:ring-emerald-400/15"
+                  />
+                </div>
+              </div>
+
+              {/* Ô MẬT KHẨU */}
+              <div>
+                <label className="mb-1.5 block text-[11px] font-extrabold uppercase tracking-wider text-slate-400">
+                  Mật khẩu
+                </label>
+                <div className="relative group">
+                  <span className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-emerald-400 transition-colors">
+                    🔒
+                  </span>
+                  <input
+                    type={showPassword ? 'text' : 'password'}
+                    required
+                    value={password}
+                    onFocus={() => setFocusedField('password')}
+                    onBlur={() => setFocusedField(null)}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="••••••••"
+                    className="w-full rounded-2xl border border-white/10 bg-white/5 pl-11 pr-14 py-3.5 text-sm font-semibold text-white placeholder-slate-500 transition focus:bg-white/10 focus:outline-none focus:border-emerald-400 focus:ring-4 focus:ring-emerald-400/15"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword(!showPassword)}
+                    className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-emerald-300 text-xs font-bold px-2 py-1 rounded-lg transition cursor-pointer"
+                  >
+                    {showPassword ? 'Ẩn' : 'Hiện'}
+                  </button>
+                </div>
+              </div>
+
+              {/* GHI NHỚ ĐĂNG NHẬP */}
+              <div className="flex items-center justify-between text-xs font-semibold pt-1">
+                <label className="flex items-center text-slate-400 hover:text-slate-200 cursor-pointer select-none transition">
+                  <input
+                    type="checkbox"
+                    checked={rememberMe}
+                    onChange={(e) => setRememberMe(e.target.checked)}
+                    className="mr-2 w-4 h-4 rounded border-white/20 bg-white/10 accent-emerald-500"
+                  />
+                  Ghi nhớ tài khoản
+                </label>
+                <span className="text-slate-500">Quên mật khẩu? Nhắn khầy Băng</span>
+              </div>
+
+              {/* NÚT BẤM ĐỔI MÀU THEO TARGET BAND + HIỆU ỨNG SHIMMER */}
+              <button
+                type="submit"
+                disabled={loading}
+                className={`relative overflow-hidden w-full rounded-2xl bg-gradient-to-r ${activeBandConfig.btnGradient} hover:brightness-110 py-4 text-sm font-black text-slate-950 shadow-lg transition-all active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 cursor-pointer`}
+              >
+                <span className="pointer-events-none absolute inset-y-0 left-0 w-1/3 bg-white/45 blur-sm animate-shimmer" />
+                {loading ? (
+                  <>
+                    <span className="w-4 h-4 border-2 border-slate-950 border-t-transparent rounded-full animate-spin" />
+                    <span>Đang mở cửa phòng thi...</span>
+                  </>
+                ) : (
+                  <>
+                    <span>Vào lớp chinh phục {selectedBand}</span>
+                    <span className="text-base">🚀</span>
+                  </>
+                )}
+              </button>
+            </form>
+
+            <div className="mt-6 pt-4 border-t border-white/10 text-center">
+              <p className="text-xs text-slate-400">
+                Chưa có tài khoản học viên?{' '}
+                <span className="font-bold text-emerald-400">
+                  Liên hệ khầy Băng để nhận tài khoản nhé!
+                </span>
+              </p>
             </div>
-
-            <div className="flex items-center justify-between text-xs font-semibold pt-1">
-              <label className="flex items-center text-slate-400 hover:text-slate-200 cursor-pointer select-none transition">
-                <input
-                  type="checkbox"
-                  checked={rememberMe}
-                  onChange={(e) => setRememberMe(e.target.checked)}
-                  className="mr-2 w-4 h-4 rounded border-white/20 bg-white/10 accent-emerald-500"
-                />
-                Ghi nhớ tài khoản
-              </label>
-              <span className="text-slate-500">Quên mật khẩu? Nhắn khầy Băng</span>
-            </div>
-
-            {/* NÚT BẤM CÓ HIỆU ỨNG ÁNH SÁNG QUÉT NGANG (SHIMMER) */}
-            <button
-              type="submit"
-              disabled={loading}
-              className="relative overflow-hidden w-full rounded-2xl bg-gradient-to-r from-emerald-500 via-teal-400 to-cyan-400 hover:brightness-110 py-4 text-sm font-black text-slate-950 shadow-lg shadow-emerald-500/25 transition-all active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 cursor-pointer"
-            >
-              <span className="pointer-events-none absolute inset-y-0 left-0 w-1/3 bg-white/40 blur-sm animate-shimmer" />
-              {loading ? (
-                <>
-                  <span className="w-4 h-4 border-2 border-slate-950 border-t-transparent rounded-full animate-spin" />
-                  <span>Đang mở cửa phòng thi...</span>
-                </>
-              ) : (
-                <>
-                  <span>Bắt đầu chinh phục TOEIC</span>
-                  <span className="text-base">🚀</span>
-                </>
-              )}
-            </button>
-          </form>
-
-          <div className="mt-8 pt-5 border-t border-white/10 text-center">
-            <p className="text-xs text-slate-400">
-              Chưa có tài khoản học viên?{' '}
-              <span className="font-bold text-emerald-400">
-                Liên hệ khầy Băng để nhận tài khoản nhé!
-              </span>
-            </p>
           </div>
         </div>
       </div>
