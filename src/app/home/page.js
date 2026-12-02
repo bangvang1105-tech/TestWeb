@@ -13,29 +13,120 @@ const roboto = Roboto({
 });
 
 const VOCAB_TOPICS = [
-  { id: 1, title: 'Hợp đồng & Đàm phán', subtitle: 'Contracts' },
-  { id: 2, title: 'Marketing & Quảng cáo', subtitle: 'Marketing' },
-  { id: 3, title: 'Phát triển doanh nghiệp', subtitle: 'Business' },
-  { id: 4, title: 'Hội nghị & Sự kiện', subtitle: 'Conferences' },
-  { id: 5, title: 'Tuyển dụng & Nhân sự', subtitle: 'Employment' },
-  { id: 6, title: 'Mua sắm & Đặt hàng', subtitle: 'Purchasing' },
-  { id: 7, title: 'Ngân hàng & Tài chính', subtitle: 'Banking' },
-  { id: 8, title: 'Kế toán & Thuế', subtitle: 'Accounting' },
-  { id: 9, title: 'Quản lý văn phòng', subtitle: 'Office Corporate' },
-  { id: 10, title: 'Quản lý nhân viên', subtitle: 'Personnel' },
-  { id: 11, title: 'Du lịch & Khách sạn', subtitle: 'Travel' },
-  { id: 12, title: 'Giải trí & Ăn uống', subtitle: 'Entertainment' },
-  { id: 13, title: 'Sức khỏe & Y tế', subtitle: 'Health' },
+  {
+    id: 1,
+    title: 'Hợp đồng & Đàm phán',
+    subtitle: 'Contracts',
+    icon: '🤝',
+    wordsCount: '40 từ',
+    sampleWords: 'abide by • agreement • stipulation',
+  },
+  {
+    id: 2,
+    title: 'Marketing & Quảng cáo',
+    subtitle: 'Marketing',
+    icon: '📢',
+    wordsCount: '40 từ',
+    sampleWords: 'attract • campaign • consumer',
+  },
+  {
+    id: 3,
+    title: 'Phát triển doanh nghiệp',
+    subtitle: 'Business',
+    icon: '📈',
+    wordsCount: '40 từ',
+    sampleWords: 'expand • merge • strategy',
+  },
+  {
+    id: 4,
+    title: 'Hội nghị & Sự kiện',
+    subtitle: 'Conferences',
+    icon: '🎤',
+    wordsCount: '40 từ',
+    sampleWords: 'accommodate • agenda • venue',
+  },
+  {
+    id: 5,
+    title: 'Tuyển dụng & Nhân sự',
+    subtitle: 'Employment',
+    icon: '👔',
+    wordsCount: '40 từ',
+    sampleWords: 'applicant • candidate • resume',
+  },
+  {
+    id: 6,
+    title: 'Mua sắm & Đặt hàng',
+    subtitle: 'Purchasing',
+    icon: '🛒',
+    wordsCount: '40 từ',
+    sampleWords: 'invoice • merchandise • shipment',
+  },
+  {
+    id: 7,
+    title: 'Ngân hàng & Tài chính',
+    subtitle: 'Banking',
+    icon: '🏦',
+    wordsCount: '40 từ',
+    sampleWords: 'dividend • mortgage • transaction',
+  },
+  {
+    id: 8,
+    title: 'Kế toán & Thuế',
+    subtitle: 'Accounting',
+    icon: '🧾',
+    wordsCount: '40 từ',
+    sampleWords: 'audit • budget • reconcile',
+  },
+  {
+    id: 9,
+    title: 'Quản lý văn phòng',
+    subtitle: 'Office Corporate',
+    icon: '🏢',
+    wordsCount: '40 từ',
+    sampleWords: 'allocate • inventory • procedure',
+  },
+  {
+    id: 10,
+    title: 'Quản lý nhân viên',
+    subtitle: 'Personnel',
+    icon: '👥',
+    wordsCount: '40 từ',
+    sampleWords: 'appraisal • incentive • supervise',
+  },
+  {
+    id: 11,
+    title: 'Du lịch & Khách sạn',
+    subtitle: 'Travel',
+    icon: '✈️',
+    wordsCount: '40 từ',
+    sampleWords: 'itinerary • reservation • departure',
+  },
+  {
+    id: 12,
+    title: 'Giải trí & Ăn uống',
+    subtitle: 'Entertainment',
+    icon: '🍽️',
+    wordsCount: '40 từ',
+    sampleWords: 'banquet • cuisine • refreshment',
+  },
+  {
+    id: 13,
+    title: 'Sức khỏe & Y tế',
+    subtitle: 'Health',
+    icon: '🏥',
+    wordsCount: '40 từ',
+    sampleWords: 'diagnose • prescription • symptom',
+  },
 ];
 
 const VOCAB_SUBMENU = [
-  { key: 'learn', label: 'Học từ vựng', icon: '📖' },
-  { key: 'flashcard', label: 'Flashcards', icon: '🃏' },
-  { key: 'quiz', label: 'Trắc nghiệm từ vựng', icon: '✏️' },
-  { key: 'match', label: 'Tìm cặp', icon: '🔗' },
-  { key: 'listen', label: 'Nghe từ vựng', icon: '🎧' },
-  { key: 'typer', label: 'Đua tốc độ phản xạ', icon: '⚡' },
-  { key: 'invaders', label: 'Vượt chướng ngại vật', icon: '🚀' },
+  { key: 'learn', label: 'Học từ vựng', icon: '📖', glowRgb: '16, 185, 129', desc: 'Học nghĩa, phiên âm & phát âm chuẩn' },
+  { key: 'flashcard', label: 'Flashcards', icon: '🃏', glowRgb: '56, 189, 248', desc: 'Lật thẻ ghi nhớ chủ động 2 mặt' },
+  { key: 'quiz', label: 'Trắc nghiệm từ vựng', icon: '✏️', glowRgb: '245, 158, 11', desc: 'Kiểm tra phản xạ chọn nghĩa nhanh' },
+  { key: 'match', label: 'Tìm cặp', icon: '🔗', glowRgb: '20, 184, 166', desc: 'Ghép đôi từ tiếng Anh và nghĩa Việt' },
+  { key: 'listen', label: 'Nghe từ vựng', icon: '🎧', glowRgb: '14, 165, 233', desc: 'Luyện tai nghe & nhận diện mặt chữ' },
+  { key: 'typer', label: 'Đua tốc độ phản xạ', icon: '⚡', glowRgb: '249, 115, 22', desc: 'Gõ phím tốc độ cao trước khi hết giờ' },
+  { key: 'invaders', label: 'Vượt chướng ngại vật', icon: '🚀', glowRgb: '167, 139, 250', desc: 'Bắn hạ từ vựng rơi xuống bảo vệ trạm' },
 ];
 
 const GRAMMAR_STAGES = [
@@ -270,7 +361,6 @@ function GrammarSkillCard({
   const cardRef = useRef(null);
   const [tilt, setTilt] = useState({ rotateX: 0, rotateY: 0, glowX: 50, glowY: 50, hovered: false });
 
-  // Tính Độ tinh thông (Mastery 0% -> 100%)
   const masteryPct =
     (topic.videoStatus === 'completed' ? 30 : topic.videoStatus === 'in_progress' ? 10 : 0) +
     (topic.slideStatus === 'completed' ? 30 : topic.slideStatus === 'in_progress' ? 10 : 0) +
@@ -319,7 +409,6 @@ function GrammarSkillCard({
           : 'bg-white/90 border-slate-200/90 hover:border-emerald-400 backdrop-blur-md'
       }`}
     >
-      {/* Vệt sáng phản chiếu theo con trỏ chuột */}
       <div
         className="pointer-events-none absolute inset-0 transition-opacity duration-300"
         style={{
@@ -330,7 +419,6 @@ function GrammarSkillCard({
         }}
       />
 
-      {/* Watermark số thứ tự khổng lồ ở góc phải */}
       <span
         className={`pointer-events-none absolute -right-2 -top-4 text-7xl font-black tracking-tighter select-none transition-transform duration-300 group-hover:scale-110 ${
           isMastered
@@ -345,7 +433,6 @@ function GrammarSkillCard({
         {formattedNum}
       </span>
 
-      {/* PHẦN TRÊN: ICON ĐẶC TRƯNG + TIÊU ĐỀ + TẦN SUẤT THI */}
       <div className="relative z-10">
         <div className="flex items-start justify-between gap-3 mb-3">
           <div className="flex items-center gap-3">
@@ -393,7 +480,6 @@ function GrammarSkillCard({
           )}
         </div>
 
-        {/* KHUNG CÔNG THỨC NHÁ HÀNG (FORMULA PREVIEW PILL) */}
         <div
           className={`mt-2 px-3 py-2 rounded-xl border font-mono text-[11px] font-bold flex items-center justify-between gap-2 ${
             darkMode
@@ -405,7 +491,6 @@ function GrammarSkillCard({
           <span className="text-[9px] uppercase tracking-wider opacity-60 shrink-0">Key</span>
         </div>
 
-        {/* THANH ĐO ĐỘ TINH THÔNG (MASTERY BAR 0% -> 100%) */}
         <div className="mt-3.5">
           <div className="flex items-center justify-between text-[11px] font-extrabold mb-1">
             <span className={darkMode ? 'text-slate-400' : 'text-slate-500'}>Độ tinh thông</span>
@@ -430,7 +515,6 @@ function GrammarSkillCard({
         </div>
       </div>
 
-      {/* PHẦN DƯỚI: 3 NÚT HÀNH ĐỘNG TRỰC TIẾP */}
       <div
         className={`relative z-10 pt-3 border-t grid grid-cols-3 gap-2 ${
           darkMode ? 'border-white/10' : 'border-slate-100'
@@ -480,6 +564,274 @@ function GrammarSkillCard({
   );
 }
 
+// COMPONENT THẺ CHỦ ĐỀ TỪ VỰNG 3D (VOCAB DECK CARD)
+function VocabTopicDeckCard({
+  topic,
+  modeInfo,
+  darkMode,
+  onStart,
+  onResume,
+  onRestart,
+  onViewResult,
+}) {
+  const cardRef = useRef(null);
+  const [tilt, setTilt] = useState({ rotateX: 0, rotateY: 0, glowX: 50, glowY: 50, hovered: false });
+
+  const isCompleted = topic.status === 'completed';
+  const isInProgress = topic.status === 'in_progress';
+
+  // Tính % hoàn thành / điểm số thực tế
+  const scorePct = useMemo(() => {
+    if (isCompleted) {
+      const s = topic.progressData?.score;
+      const t = topic.progressData?.totalQuestions;
+      if (s !== undefined && t && t > 0) {
+        return Math.min(100, Math.round((s / t) * 100));
+      }
+      return 100;
+    }
+    if (isInProgress) return 45;
+    return 0;
+  }, [isCompleted, isInProgress, topic.progressData]);
+
+  const handleMouseMove = (e) => {
+    if (!cardRef.current) return;
+    const rect = cardRef.current.getBoundingClientRect();
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
+    const centerX = rect.width / 2;
+    const centerY = rect.height / 2;
+
+    const rotateX = ((y - centerY) / centerY) * -5;
+    const rotateY = ((x - centerX) / centerX) * 5;
+    const glowX = (x / rect.width) * 100;
+    const glowY = (y / rect.height) * 100;
+
+    setTilt({ rotateX, rotateY, glowX, glowY, hovered: true });
+  };
+
+  const handleMouseLeave = () => {
+    setTilt({ rotateX: 0, rotateY: 0, glowX: 50, glowY: 50, hovered: false });
+  };
+
+  const formattedNum = String(topic.id).padStart(2, '0');
+  const glowRgb = modeInfo?.glowRgb || '16, 185, 129';
+
+  return (
+    <div
+      ref={cardRef}
+      onMouseMove={handleMouseMove}
+      onMouseLeave={handleMouseLeave}
+      style={{
+        transform: `perspective(900px) rotateX(${tilt.rotateX}deg) rotateY(${tilt.rotateY}deg)`,
+        transition: tilt.hovered ? 'transform 0.1s ease-out' : 'transform 0.35s ease-out',
+      }}
+      className={`relative rounded-3xl border p-5 overflow-hidden flex flex-col justify-between gap-4 shadow-md transition-colors duration-300 group ${
+        isCompleted
+          ? darkMode
+            ? 'bg-gradient-to-br from-slate-900/90 via-slate-900/80 to-emerald-950/40 border-emerald-400/45 shadow-emerald-500/10'
+            : 'bg-gradient-to-br from-white via-emerald-50/40 to-teal-50/50 border-emerald-400/70 shadow-emerald-200/40'
+          : isInProgress
+          ? darkMode
+            ? 'bg-slate-900/80 border-amber-400/40 backdrop-blur-xl'
+            : 'bg-white/95 border-amber-300 backdrop-blur-md'
+          : darkMode
+          ? 'bg-slate-900/75 border-white/10 hover:border-emerald-400/50 backdrop-blur-xl'
+          : 'bg-white/90 border-slate-200/90 hover:border-emerald-400 backdrop-blur-md'
+      }`}
+    >
+      {/* Vệt sáng phản chiếu theo con trỏ chuột */}
+      <div
+        className="pointer-events-none absolute inset-0 transition-opacity duration-300"
+        style={{
+          opacity: tilt.hovered ? 1 : 0,
+          background: `radial-gradient(280px circle at ${tilt.glowX}% ${tilt.glowY}%, rgba(${glowRgb}, 0.18), transparent 70%)`,
+        }}
+      />
+
+      {/* Watermark số thứ tự khổng lồ */}
+      <span
+        className={`pointer-events-none absolute -right-2 -top-4 text-7xl font-black tracking-tighter select-none transition-transform duration-300 group-hover:scale-110 ${
+          isCompleted
+            ? darkMode
+              ? 'text-emerald-400/[0.08]'
+              : 'text-emerald-500/[0.10]'
+            : darkMode
+            ? 'text-white/[0.04]'
+            : 'text-slate-900/[0.045]'
+        }`}
+      >
+        {formattedNum}
+      </span>
+
+      {/* PHẦN TRÊN: ICON CHỦ ĐỀ + TIÊU ĐỀ + TỪ VỰNG NHÁ HÀNG */}
+      <div className="relative z-10">
+        <div className="flex items-start justify-between gap-2.5 mb-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <div
+              className={`w-11 h-11 rounded-2xl flex items-center justify-center text-xl shadow-inner border shrink-0 transition-transform duration-300 group-hover:scale-110 ${
+                isCompleted
+                  ? 'bg-emerald-500/20 border-emerald-400/40'
+                  : isInProgress
+                  ? 'bg-amber-500/15 border-amber-400/30'
+                  : darkMode
+                  ? 'bg-white/5 border-white/10'
+                  : 'bg-slate-100/90 border-slate-200/80'
+              }`}
+            >
+              {topic.icon}
+            </div>
+            <div className="min-w-0">
+              <div className="flex items-center gap-1.5">
+                <span className="text-[10px] font-black uppercase tracking-widest text-emerald-500">
+                  DECK {formattedNum}
+                </span>
+                <span
+                  className={`text-[10px] font-extrabold px-1.5 py-0.5 rounded-md ${
+                    darkMode ? 'bg-white/10 text-slate-300' : 'bg-slate-100 text-slate-600'
+                  }`}
+                >
+                  {topic.wordsCount}
+                </span>
+              </div>
+              <h4
+                className={`font-black text-sm sm:text-base mt-0.5 truncate ${
+                  darkMode ? 'text-white' : 'text-slate-800'
+                }`}
+              >
+                {topic.title}
+              </h4>
+              <p className={`text-xs font-medium truncate ${darkMode ? 'text-slate-400' : 'text-slate-500'}`}>
+                {topic.subtitle}
+              </p>
+            </div>
+          </div>
+
+          {isCompleted && (
+            <span className="shrink-0 text-[10px] font-black uppercase px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-400/40">
+              ✓ Done
+            </span>
+          )}
+          {isInProgress && (
+            <span className="shrink-0 text-[10px] font-black uppercase px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-400 border border-amber-400/40 animate-pulse">
+              ⏳ Dở
+            </span>
+          )}
+        </div>
+
+        {/* Khung từ vựng cốt lõi nhá hàng */}
+        <div
+          className={`mt-2 px-3 py-2 rounded-xl border text-[11px] font-semibold flex items-center justify-between gap-2 ${
+            darkMode
+              ? 'bg-slate-950/70 border-white/10 text-cyan-300/90'
+              : 'bg-slate-50 border-slate-200/80 text-slate-600'
+          }`}
+        >
+          <span className="truncate">{topic.sampleWords}</span>
+          <span className="text-[9px] font-black uppercase tracking-wider opacity-50 shrink-0">Words</span>
+        </div>
+
+        {/* Thanh đo tiến độ / kết quả */}
+        <div className="mt-3.5">
+          <div className="flex items-center justify-between text-[11px] font-extrabold mb-1">
+            <span className={darkMode ? 'text-slate-400' : 'text-slate-500'}>
+              {isCompleted ? 'Độ chính xác' : isInProgress ? 'Tiến trình' : 'Trạng thái'}
+            </span>
+            <span
+              className={
+                isCompleted
+                  ? 'text-emerald-500'
+                  : isInProgress
+                  ? 'text-amber-400'
+                  : darkMode
+                  ? 'text-slate-500'
+                  : 'text-slate-400'
+              }
+            >
+              {isCompleted ? `${scorePct}%` : isInProgress ? 'Đang học...' : 'Sẵn sàng'}
+            </span>
+          </div>
+          <div
+            className={`w-full h-1.5 rounded-full overflow-hidden ${
+              darkMode ? 'bg-white/10' : 'bg-slate-200/80'
+            }`}
+          >
+            <div
+              className={`h-full rounded-full transition-all duration-700 ${
+                isCompleted
+                  ? 'bg-gradient-to-r from-emerald-400 via-teal-300 to-cyan-400'
+                  : isInProgress
+                  ? 'bg-amber-400'
+                  : 'bg-transparent'
+              }`}
+              style={{ width: `${scorePct}%` }}
+            />
+          </div>
+        </div>
+      </div>
+
+      {/* PHẦN DƯỚI: NÚT HÀNH ĐỘNG */}
+      <div
+        className={`relative z-10 pt-3 border-t ${
+          darkMode ? 'border-white/10' : 'border-slate-100'
+        }`}
+      >
+        {topic.status === 'not_started' && (
+          <button
+            onClick={onStart}
+            className="w-full py-2.5 px-3 rounded-xl font-black text-xs bg-gradient-to-r from-emerald-500 to-teal-500 hover:brightness-110 text-slate-950 shadow-xs transition active:scale-95 flex items-center justify-center gap-1.5 cursor-pointer"
+          >
+            <span>{modeInfo?.icon || '🚀'}</span>
+            <span>Bắt đầu ngay</span>
+          </button>
+        )}
+
+        {topic.status === 'in_progress' && (
+          <div className="flex gap-2">
+            <button
+              onClick={onResume}
+              className="flex-1 py-2.5 px-2 rounded-xl font-black text-xs bg-amber-500 hover:bg-amber-400 text-slate-950 transition active:scale-95 cursor-pointer"
+            >
+              Tiếp tục →
+            </button>
+            <button
+              onClick={onRestart}
+              className={`py-2.5 px-3 rounded-xl font-bold text-xs transition cursor-pointer ${
+                darkMode
+                  ? 'bg-white/10 text-slate-200 hover:bg-white/20'
+                  : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+              }`}
+            >
+              Làm lại
+            </button>
+          </div>
+        )}
+
+        {topic.status === 'completed' && (
+          <div className="flex gap-2">
+            <button
+              onClick={onViewResult}
+              className={`flex-1 py-2.5 px-2 rounded-xl font-extrabold text-xs border transition cursor-pointer ${
+                darkMode
+                  ? 'bg-white/5 border-white/15 text-slate-200 hover:bg-white/15'
+                  : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
+              }`}
+            >
+              📊 Kết quả
+            </button>
+            <button
+              onClick={onRestart}
+              className="flex-1 py-2.5 px-2 rounded-xl font-black text-xs bg-gradient-to-r from-emerald-500 to-teal-500 hover:brightness-110 text-slate-950 transition active:scale-95 cursor-pointer"
+            >
+              🔄 Ôn lại
+            </button>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
 export default function HomePage() {
   const router = useRouter();
   const [activeMenu, setActiveMenu] = useState('Tổng quan');
@@ -492,6 +844,7 @@ export default function HomePage() {
   const searchContainerRef = useRef(null);
 
   const [vocabSubMenu, setVocabSubMenu] = useState(null);
+  const [vocabFilter, setVocabFilter] = useState('all'); // 'all' | 'not_started' | 'in_progress' | 'completed'
   const [grammarFilter, setGrammarFilter] = useState('all');
   const [exerciseSkill, setExerciseSkill] = useState(null);
   const [exercisePart, setExercisePart] = useState(null);
@@ -854,7 +1207,10 @@ export default function HomePage() {
   const handleMenuClick = (item) => {
     setActiveMenu(item);
     setMobileMenuOpen(false);
-    if (item !== 'Từ vựng') setVocabSubMenu(null);
+    if (item !== 'Từ vựng') {
+      setVocabSubMenu(null);
+      setVocabFilter('all');
+    }
     if (item !== 'Bài tập') {
       setExerciseSkill(null);
       setExercisePart(null);
@@ -907,9 +1263,9 @@ export default function HomePage() {
       list.push({
         id: `v_${v.id}`,
         tag: 'Từ vựng',
-        icon: '🔤',
+        icon: v.icon,
         title: `Topic ${v.id}: ${v.title}`,
-        sub: `${v.subtitle} • Học & Flashcards`,
+        sub: `${v.subtitle} • ${v.sampleWords}`,
         onSelect: () => handleVocabTopicNavigation('learn', v.id),
       });
     });
@@ -988,7 +1344,7 @@ export default function HomePage() {
           pool.push({
             category: 'Từ vựng',
             badgeColor: 'bg-emerald-500/20 text-emerald-300 border-emerald-400/30',
-            icon: '🔤',
+            icon: t.icon,
             title: `${m.label}: ${t.title}`,
             desc: `Chủ đề ${t.id} (${t.subtitle}) • +50 XP`,
             action: () => handleVocabTopicNavigation(m.key, t.id),
@@ -1457,41 +1813,124 @@ export default function HomePage() {
     );
   };
 
+  // --- DANH SÁCH 13 THẺ CHỦ ĐỀ TỪ VỰNG 3D (VOCAB DECK CARDS) ---
   const renderVocabTopicCards = (mode) => {
     if (loadingProgress) return <LoadingSkeleton darkMode={darkMode} />;
     const dataList = buildDisplayData(VOCAB_TOPICS, `vocab_${mode}`);
+    const modeInfo = VOCAB_SUBMENU.find((s) => s.key === mode);
+
+    const completedCount = dataList.filter((t) => t.status === 'completed').length;
+    const inProgressCount = dataList.filter((t) => t.status === 'in_progress').length;
+    const notStartedCount = dataList.filter((t) => t.status === 'not_started').length;
+    const totalPct = Math.round((completedCount / VOCAB_TOPICS.length) * 100);
+
+    const filterTabs = [
+      { key: 'all', label: `Tất cả (${dataList.length})` },
+      { key: 'not_started', label: `Chưa học (${notStartedCount})` },
+      { key: 'in_progress', label: `Đang làm dở (${inProgressCount})` },
+      { key: 'completed', label: `Đã xong (${completedCount})` },
+    ];
+
+    const filteredList = dataList.filter(
+      (item) => vocabFilter === 'all' || item.status === vocabFilter
+    );
 
     return (
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 mt-4 w-full">
-        {dataList.map((topic) => (
-          <div key={topic.id} className={`w-full min-h-[165px] rounded-2xl border shadow-sm p-5 flex flex-col justify-between hover:shadow-md transition duration-200 ${cardSurface}`}>
-            <div className="mb-3">
-              <div className="flex items-center justify-between gap-2 mb-1">
-                <span className="text-[10px] font-black text-emerald-500 bg-emerald-500/15 px-2 py-0.5 rounded uppercase">Topic {topic.id}</span>
-                {renderStatusLabel(topic.status, 'lesson')}
+      <div className="flex flex-col gap-5">
+        {/* THANH TIẾN ĐỘ & BỘ LỌC CỦA CHẾ ĐỘ HIỆN TẠI */}
+        <div className={`rounded-3xl border p-5 shadow-sm ${cardSurface}`}>
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div>
+              <div className="flex items-center gap-2 mb-1.5">
+                <button
+                  onClick={() => {
+                    setVocabSubMenu(null);
+                    setVocabFilter('all');
+                  }}
+                  className={`text-xs font-extrabold hover:text-emerald-500 transition cursor-pointer ${subTextClass}`}
+                >
+                  ← Chọn chế độ khác
+                </button>
+                <span className="text-xs opacity-40">/</span>
+                <span className="text-[11px] font-black uppercase tracking-wider text-emerald-500">
+                  {modeInfo?.label}
+                </span>
               </div>
-              <h3 className={`font-bold text-sm mt-2 line-clamp-1 ${headingTextClass}`}>{topic.title}</h3>
-              <p className={`text-xs mt-0.5 ${subTextClass}`}>{topic.subtitle}</p>
+              <h2 className={`text-xl md:text-2xl font-black tracking-tight flex items-center gap-2 ${headingTextClass}`}>
+                <span>{modeInfo?.icon}</span>
+                <span>{modeInfo?.label} — 13 Chủ Đề</span>
+              </h2>
+              <p className={`text-xs mt-1 ${subTextClass}`}>{modeInfo?.desc}</p>
             </div>
-            <div className={`mt-auto pt-3 border-t flex flex-col gap-2 ${darkMode ? 'border-white/10' : 'border-slate-100'}`}>
-              {topic.status === 'not_started' && (
-                <button onClick={() => handleVocabTopicNavigation(mode, topic.id)} className={`w-full py-2.5 rounded-xl font-bold text-xs transition-all cursor-pointer ${darkMode ? 'bg-emerald-500 text-slate-950 hover:bg-emerald-400' : 'bg-slate-900 text-white hover:bg-emerald-600'}`}>Bắt đầu học</button>
-              )}
-              {topic.status === 'in_progress' && (
-                <div className="flex gap-2">
-                  <button onClick={() => handleVocabTopicNavigation(mode, topic.id, '&resume=true')} className="flex-1 py-2.5 rounded-xl font-bold text-xs bg-amber-500 text-white hover:bg-amber-600 transition-all cursor-pointer">Tiếp tục</button>
-                  <button onClick={() => handleVocabTopicNavigation(mode, topic.id, '&restart=true')} className={`flex-1 py-2.5 rounded-xl font-bold text-xs transition-all cursor-pointer ${darkMode ? 'bg-white/10 text-slate-200 hover:bg-white/20' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}>Làm lại</button>
-                </div>
-              )}
-              {topic.status === 'completed' && (
-                <div className="flex gap-2">
-                  <button onClick={() => openHistoryModal(`Từ vựng: ${topic.title}`, topic.subtitle, topic.targetLessonId, () => handleVocabTopicNavigation(mode, topic.id, '&restart=true'))} className={`flex-1 py-2.5 rounded-xl font-bold text-xs border transition-all cursor-pointer ${darkMode ? 'border-white/15 text-slate-200 hover:bg-white/10' : 'border-slate-200 text-slate-600 hover:bg-slate-50'}`}>Kết quả</button>
-                  <button onClick={() => handleVocabTopicNavigation(mode, topic.id, '&restart=true')} className="flex-1 py-2.5 rounded-xl font-bold text-xs bg-emerald-600 text-white hover:bg-emerald-500 transition-all cursor-pointer">Ôn lại</button>
-                </div>
-              )}
+
+            <div className="min-w-[200px]">
+              <div className="flex justify-between items-center text-xs font-extrabold mb-1.5">
+                <span className={subTextClass}>Hoàn thành chế độ này</span>
+                <span className="text-emerald-500">
+                  {completedCount}/13 ({totalPct}%)
+                </span>
+              </div>
+              <div className={`w-full h-2.5 rounded-full overflow-hidden ${darkMode ? 'bg-white/10' : 'bg-slate-200'}`}>
+                <div
+                  className="h-full bg-gradient-to-r from-emerald-500 to-cyan-400 rounded-full transition-all duration-700"
+                  style={{ width: `${Math.max(totalPct, completedCount > 0 ? 6 : 0)}%` }}
+                />
+              </div>
             </div>
           </div>
-        ))}
+
+          <div className={`flex flex-wrap gap-2 mt-4 pt-4 border-t ${darkMode ? 'border-white/10' : 'border-slate-100'}`}>
+            {filterTabs.map((tab) => {
+              const isActive = vocabFilter === tab.key;
+              return (
+                <button
+                  key={tab.key}
+                  onClick={() => setVocabFilter(tab.key)}
+                  className={`px-3.5 py-1.5 rounded-xl text-xs font-extrabold transition cursor-pointer ${
+                    isActive
+                      ? 'bg-emerald-600 text-white shadow-xs'
+                      : darkMode
+                      ? 'bg-white/5 text-slate-400 hover:bg-white/10 hover:text-white'
+                      : 'bg-slate-100 text-slate-600 hover:bg-slate-200/70'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* LƯỚI 13 THẺ VOCAB DECK 3D */}
+        {filteredList.length === 0 ? (
+          <div className={`rounded-3xl border p-10 text-center ${cardSurface}`}>
+            <p className={`text-sm font-bold ${subTextClass}`}>
+              Không có chủ đề nào trong mục lọc này!
+            </p>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 w-full">
+            {filteredList.map((topic) => (
+              <VocabTopicDeckCard
+                key={topic.id}
+                topic={topic}
+                modeInfo={modeInfo}
+                darkMode={darkMode}
+                onStart={() => handleVocabTopicNavigation(mode, topic.id)}
+                onResume={() => handleVocabTopicNavigation(mode, topic.id, '&resume=true')}
+                onRestart={() => handleVocabTopicNavigation(mode, topic.id, '&restart=true')}
+                onViewResult={() =>
+                  openHistoryModal(
+                    `${modeInfo?.label || 'Từ vựng'}: ${topic.title}`,
+                    topic.subtitle,
+                    topic.targetLessonId,
+                    () => handleVocabTopicNavigation(mode, topic.id, '&restart=true')
+                  )
+                }
+              />
+            ))}
+          </div>
+        )}
       </div>
     );
   };
@@ -2067,29 +2506,24 @@ export default function HomePage() {
               <p className={`text-xs md:text-sm mb-6 ${subTextClass}`}>Chọn phương pháp học và trò chơi tương tác để ghi nhớ từ vựng.</p>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                 {VOCAB_SUBMENU.map((sub) => (
-                  <button key={sub.key} onClick={() => setVocabSubMenu(sub.key)} className={`flex flex-col items-start gap-2 p-5 rounded-2xl border shadow-sm hover:shadow-md transition duration-200 text-left group cursor-pointer ${cardSurface}`}>
+                  <button
+                    key={sub.key}
+                    onClick={() => {
+                      setVocabSubMenu(sub.key);
+                      setVocabFilter('all');
+                    }}
+                    className={`flex flex-col items-start gap-2 p-5 rounded-2xl border shadow-sm hover:shadow-md transition duration-200 text-left group cursor-pointer ${cardSurface}`}
+                  >
                     <span className="text-2xl group-hover:scale-110 transition-transform">{sub.icon}</span>
                     <span className={`font-bold text-sm mt-1 ${headingTextClass}`}>{sub.label}</span>
-                    <span className={`text-xs ${subTextClass}`}>13 chủ đề thiết yếu</span>
+                    <span className={`text-xs ${subTextClass}`}>{sub.desc}</span>
                   </button>
                 ))}
               </div>
             </div>
           );
         } else {
-          const subInfo = VOCAB_SUBMENU.find(s => s.key === vocabSubMenu);
-          return (
-            <div>
-              <div className="flex items-center gap-2 mb-2">
-                <button onClick={() => setVocabSubMenu(null)} className={`text-xs font-bold hover:text-emerald-500 transition cursor-pointer ${subTextClass}`}>← Quay lại Từ vựng</button>
-                <span className="text-xs text-slate-400">/</span>
-                <span className="text-xs font-bold text-emerald-500">{subInfo?.label}</span>
-              </div>
-              <h2 className={`text-xl font-black mb-1 ${headingTextClass}`}>{subInfo?.icon} {subInfo?.label}</h2>
-              <p className={`text-xs md:text-sm mb-4 ${subTextClass}`}>Chọn chủ đề từ vựng để bắt đầu.</p>
-              {renderVocabTopicCards(vocabSubMenu)}
-            </div>
-          );
+          return renderVocabTopicCards(vocabSubMenu);
         }
 
       case 'Bài tập':
@@ -2568,7 +3002,10 @@ export default function HomePage() {
                       {VOCAB_SUBMENU.map((sub) => (
                         <button
                           key={sub.key}
-                          onClick={() => setVocabSubMenu(sub.key)}
+                          onClick={() => {
+                            setVocabSubMenu(sub.key);
+                            setVocabFilter('all');
+                          }}
                           className={`text-left w-full px-3 py-1.5 rounded-lg text-[11px] transition flex items-center gap-1.5 cursor-pointer ${
                             vocabSubMenu === sub.key
                               ? 'bg-emerald-500/15 text-emerald-500 font-bold'
