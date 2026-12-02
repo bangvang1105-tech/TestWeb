@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { Roboto } from 'next/font/google';
 import { db } from '@/firebase';
@@ -97,39 +97,38 @@ const MENU_CONFIG = [
 
 const TARGET_OPTIONS = ['600+', '750+', '850+', '990'];
 
-// Bảng màu Aurora & Spotlight tự động đổi theo Target Band
+// Bảng màu Aurora, Laser & Particles tự động đổi theo Target Band
 const BAND_AMBIENT_THEMES = {
   '600+': {
+    rgb: '16, 185, 129', // Emerald
     orb1: 'bg-emerald-400/25',
     orb2: 'bg-teal-400/20',
     spotlightDark: 'rgba(16, 185, 129, 0.14)',
     spotlightLight: 'rgba(16, 185, 129, 0.12)',
-    accentText: 'text-emerald-500',
   },
   '750+': {
+    rgb: '56, 189, 248', // Cyan/Sky
     orb1: 'bg-cyan-400/25',
     orb2: 'bg-sky-500/20',
     spotlightDark: 'rgba(56, 189, 248, 0.14)',
     spotlightLight: 'rgba(14, 165, 233, 0.11)',
-    accentText: 'text-cyan-500',
   },
   '850+': {
+    rgb: '167, 139, 250', // Violet
     orb1: 'bg-violet-500/25',
     orb2: 'bg-fuchsia-500/20',
     spotlightDark: 'rgba(139, 92, 246, 0.16)',
     spotlightLight: 'rgba(139, 92, 246, 0.11)',
-    accentText: 'text-violet-500',
   },
   '990': {
+    rgb: '251, 191, 36', // Amber Gold
     orb1: 'bg-amber-400/30',
     orb2: 'bg-orange-500/20',
     spotlightDark: 'rgba(251, 191, 36, 0.16)',
     spotlightLight: 'rgba(245, 158, 11, 0.13)',
-    accentText: 'text-amber-500',
   },
 };
 
-// Các biểu tượng TOEIC bay lơ lửng tạo chiều sâu Parallax ở tầng nền
 const PARALLAX_ICONS = [
   { label: '990', pos: 'top-24 left-[18%]', depth: 24, size: 'text-2xl font-black' },
   { label: '🏆', pos: 'top-36 right-[10%]', depth: -30, size: 'text-3xl' },
@@ -160,11 +159,20 @@ export default function HomePage() {
   const [leaderboardData, setLeaderboardData] = useState([]);
   const [targetBand, setTargetBand] = useState('750+');
 
-  // Chế độ Sáng / Đấu trường Đêm (Dark Arena Mode)
+  // Chế độ Sáng / Đấu trường Đêm
   const [darkMode, setDarkMode] = useState(false);
 
-  // Tọa độ chuột cho hiệu ứng Spotlight & Parallax nền
+  // Tọa độ chuột cho Spotlight & Parallax nền
   const [mousePos, setMousePos] = useState({ x: 500, y: 300, normX: 0, normY: 0 });
+
+  // Refs cho Canvas Laser Trail + Click Shockwave + Hạt năng lượng
+  const laserCanvasRef = useRef(null);
+  const trailPointsRef = useRef([]);
+  const ripplesRef = useRef([]);
+  const sparksRef = useRef([]);
+  const pointerRef = useRef({ x: -1000, y: -1000 });
+  const themeRgbRef = useRef('56, 189, 248');
+  const darkModeRef = useRef(false);
 
   // State cho Vòng quay nhiệm vụ ngẫu nhiên
   const [randomMission, setRandomMission] = useState(null);
@@ -172,6 +180,16 @@ export default function HomePage() {
 
   const [currentUserId, setCurrentUserId] = useState('');
   const [isMounted, setIsMounted] = useState(false);
+
+  const ambientTheme = BAND_AMBIENT_THEMES[targetBand] || BAND_AMBIENT_THEMES['750+'];
+
+  useEffect(() => {
+    themeRgbRef.current = ambientTheme.rgb;
+  }, [ambientTheme]);
+
+  useEffect(() => {
+    darkModeRef.current = darkMode;
+  }, [darkMode]);
 
   useEffect(() => {
     setIsMounted(true);
@@ -187,6 +205,161 @@ export default function HomePage() {
       setCurrentUserId(storedId);
     }
   }, [router]);
+
+  // ENGINE CANVAS: DẢI LASER ĐUỔI CHUỘT + SÓNG XUNG KÍCH CLICK + HẠT NĂNG LƯỢNG NỀN
+  useEffect(() => {
+    const canvas = laserCanvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    let animId;
+    let width = 0;
+    let height = 0;
+    let ambientParticles = [];
+
+    const initParticles = () => {
+      const count = Math.min(45, Math.floor((width * height) / 28000));
+      ambientParticles = Array.from({ length: Math.max(18, count) }, () => ({
+        x: Math.random() * width,
+        y: Math.random() * height,
+        vx: (Math.random() - 0.5) * 0.45,
+        vy: (Math.random() - 0.5) * 0.45,
+        size: Math.random() * 2 + 1,
+      }));
+    };
+
+    const handleResize = () => {
+      if (!canvas) return;
+      const dpr = window.devicePixelRatio || 1;
+      width = window.innerWidth;
+      height = window.innerHeight;
+      canvas.width = width * dpr;
+      canvas.height = height * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      initParticles();
+    };
+
+    handleResize();
+    window.addEventListener('resize', handleResize);
+
+    const renderLoop = () => {
+      ctx.clearRect(0, 0, width, height);
+      const rgb = themeRgbRef.current;
+      const isDark = darkModeRef.current;
+      const now = performance.now();
+
+      // 1. VẼ HẠT NĂNG LƯỢNG LƠ LỬNG & PHẢN ỨNG KHI TIA LASER LƯỚT QUA
+      const px = pointerRef.current.x;
+      const py = pointerRef.current.y;
+
+      for (let i = 0; i < ambientParticles.length; i++) {
+        const p = ambientParticles[i];
+        p.x += p.vx;
+        p.y += p.vy;
+
+        if (p.x < 0) p.x = width;
+        if (p.x > width) p.x = 0;
+        if (p.y < 0) p.y = height;
+        if (p.y > height) p.y = 0;
+
+        const dx = p.x - px;
+        const dy = p.y - py;
+        const dist = Math.sqrt(dx * dx + dy * dy);
+        let boost = 0;
+
+        if (dist < 130 && dist > 0) {
+          boost = 1 - dist / 130;
+          // Đẩy nhẹ hạt dạt ra khi tia laser lướt qua
+          p.x += (dx / dist) * boost * 1.4;
+          p.y += (dy / dist) * boost * 1.4;
+        }
+
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size + boost * 1.8, 0, Math.PI * 2);
+        const baseAlpha = isDark ? 0.25 : 0.18;
+        ctx.fillStyle = `rgba(${rgb}, ${baseAlpha + boost * 0.55})`;
+        ctx.fill();
+      }
+
+      // 2. VẼ DẢI TIA LASER UỐN LƯỢN THEO CHUỘT (TAPERED LASER RIBBON)
+      trailPointsRef.current = trailPointsRef.current.filter((pt) => now - pt.time < 320);
+      const pts = trailPointsRef.current;
+
+      if (pts.length > 1) {
+        for (let i = 1; i < pts.length; i++) {
+          const p1 = pts[i - 1];
+          const p2 = pts[i];
+          const ageRatio = 1 - (now - p2.time) / 320; // 1 (mới nhất) -> 0 (cũ nhất)
+          if (ageRatio <= 0) continue;
+
+          // Lớp hào quang ngoài của tia laser
+          ctx.beginPath();
+          ctx.moveTo(p1.x, p1.y);
+          ctx.lineTo(p2.x, p2.y);
+          ctx.strokeStyle = `rgba(${rgb}, ${ageRatio * (isDark ? 0.45 : 0.35)})`;
+          ctx.lineWidth = ageRatio * 10;
+          ctx.lineCap = 'round';
+          ctx.stroke();
+
+          // Lõi laser sáng sắc nét ở giữa
+          ctx.beginPath();
+          ctx.moveTo(p1.x, p1.y);
+          ctx.lineTo(p2.x, p2.y);
+          ctx.strokeStyle = isDark
+            ? `rgba(255, 255, 255, ${ageRatio * 0.85})`
+            : `rgba(${rgb}, ${ageRatio * 0.9})`;
+          ctx.lineWidth = ageRatio * 2.6;
+          ctx.lineCap = 'round';
+          ctx.stroke();
+        }
+
+        // Điểm sáng hội tụ ngay đầu con trỏ chuột
+        const head = pts[pts.length - 1];
+        const glowGrad = ctx.createRadialGradient(head.x, head.y, 0, head.x, head.y, 18);
+        glowGrad.addColorStop(0, `rgba(${rgb}, 0.8)`);
+        glowGrad.addColorStop(1, `rgba(${rgb}, 0)`);
+        ctx.fillStyle = glowGrad;
+        ctx.beginPath();
+        ctx.arc(head.x, head.y, 18, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // 3. VẼ SÓNG XUNG KÍCH & TIA LỬA KHI CLICK CHUỘT
+      ripplesRef.current = ripplesRef.current.filter((r) => now - r.start < 650);
+      ripplesRef.current.forEach((r) => {
+        const progress = (now - r.start) / 650;
+        const radius = 8 + progress * 75;
+        const alpha = (1 - progress) * (isDark ? 0.65 : 0.45);
+
+        ctx.beginPath();
+        ctx.arc(r.x, r.y, radius, 0, Math.PI * 2);
+        ctx.strokeStyle = `rgba(${rgb}, ${alpha})`;
+        ctx.lineWidth = (1 - progress) * 3;
+        ctx.stroke();
+      });
+
+      sparksRef.current = sparksRef.current.filter((s) => now - s.start < 450);
+      sparksRef.current.forEach((s) => {
+        const progress = (now - s.start) / 450;
+        s.x += s.vx;
+        s.y += s.vy;
+        const alpha = 1 - progress;
+
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, (1 - progress) * 2.5, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(${rgb}, ${alpha})`;
+        ctx.fill();
+      });
+
+      animId = requestAnimationFrame(renderLoop);
+    };
+
+    renderLoop();
+
+    return () => {
+      cancelAnimationFrame(animId);
+      window.removeEventListener('resize', handleResize);
+    };
+  }, []);
 
   useEffect(() => {
     if (!currentUserId) return;
@@ -274,11 +447,37 @@ export default function HomePage() {
     }
   };
 
+  // Cập nhật tọa độ chuột cho Spotlight, Parallax & Tia Laser
   const handleGlobalMouseMove = (e) => {
     const { clientX, clientY } = e;
     const normX = (clientX / window.innerWidth - 0.5) * 2;
     const normY = (clientY / window.innerHeight - 0.5) * 2;
     setMousePos({ x: clientX, y: clientY, normX, normY });
+
+    pointerRef.current = { x: clientX, y: clientY };
+    trailPointsRef.current.push({ x: clientX, y: clientY, time: performance.now() });
+    if (trailPointsRef.current.length > 28) {
+      trailPointsRef.current.shift();
+    }
+  };
+
+  // Tạo hiệu ứng sóng xung kích + tia lửa khi click chuột
+  const handleGlobalClick = (e) => {
+    const { clientX, clientY } = e;
+    const now = performance.now();
+    ripplesRef.current.push({ x: clientX, y: clientY, start: now });
+
+    for (let i = 0; i < 8; i++) {
+      const angle = (Math.PI * 2 * i) / 8 + Math.random() * 0.4;
+      const speed = 1.8 + Math.random() * 2.5;
+      sparksRef.current.push({
+        x: clientX,
+        y: clientY,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed,
+        start: now,
+      });
+    }
   };
 
   const handleLogout = () => {
@@ -503,7 +702,6 @@ export default function HomePage() {
     return null;
   };
 
-  // Class tái sử dụng cho Card theo chế độ Sáng / Đêm
   const cardSurface = darkMode
     ? 'bg-slate-900/75 border-white/10 text-slate-100 backdrop-blur-xl hover:border-emerald-400/60'
     : 'bg-white/85 border-slate-200/80 text-slate-800 backdrop-blur-md hover:border-emerald-400';
@@ -967,7 +1165,7 @@ export default function HomePage() {
                     Hoàn thành thêm <strong className="text-white">{Math.max(0, rankInfo.nextTarget - totalCompleted)} bài học</strong> nữa để thăng hạng tiếp theo. Duy trì chuỗi học mỗi ngày nhé!
                   </p>
 
-                  {/* Thanh chọn nhanh Target Band (Đổi màu quầng sáng Aurora toàn trang) */}
+                  {/* Thanh chọn nhanh Target Band (Đổi màu tia Laser + Aurora toàn trang) */}
                   <div className="mt-5 flex flex-wrap items-center justify-center lg:justify-start gap-2">
                     <span className="text-[11px] font-bold text-slate-400 uppercase mr-1">🎯 Mục tiêu của bạn:</span>
                     {TARGET_OPTIONS.map((band) => (
@@ -1476,16 +1674,14 @@ export default function HomePage() {
     }
   };
 
-  const ambientTheme = BAND_AMBIENT_THEMES[targetBand] || BAND_AMBIENT_THEMES['750+'];
-
   return (
     <div
       onMouseMove={handleGlobalMouseMove}
+      onClick={handleGlobalClick}
       className={`min-h-screen flex flex-col pb-16 md:pb-0 relative overflow-x-hidden transition-colors duration-500 ${
         darkMode ? 'bg-[#060b14] text-slate-100' : 'bg-[#f4f7f9] text-slate-900'
       } ${roboto.className}`}
     >
-      {/* CSS Animations cho các quầng sáng Aurora & Parallax */}
       <style jsx global>{`
         @keyframes auroraFloat {
           0%, 100% { transform: translate(0px, 0px) scale(1); }
@@ -1546,6 +1742,14 @@ export default function HomePage() {
           </div>
         ))}
       </div>
+
+      {/* ===================================================================== */}
+      {/* LỚP CANVAS LASER TRAIL + CLICK SHOCKWAVE + HẠT NĂNG LƯỢNG 60FPS       */}
+      {/* ===================================================================== */}
+      <canvas
+        ref={laserCanvasRef}
+        className="hidden md:block fixed inset-0 pointer-events-none z-30"
+      />
 
       {/* HEADER CỐ ĐỊNH */}
       <header
