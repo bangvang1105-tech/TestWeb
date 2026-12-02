@@ -38,9 +38,31 @@ const VOCAB_SUBMENU = [
   { key: 'invaders', label: 'Vượt chướng ngại vật', icon: '🚀' },
 ];
 
-const GRAMMAR_SUBMENU = [
-  { key: 'video', label: 'Video bài giảng', icon: '📺' },
-  { key: 'slide', label: 'Slide bài giảng', icon: '📊' },
+const GRAMMAR_STAGES = [
+  {
+    key: 'stage1',
+    badge: 'CHẶNG 1 • NỀN TẢNG CỐT LÕI',
+    title: 'Xây Gốc Từ Loại & Thì Động Từ',
+    desc: 'Nắm vững cấu trúc từ và cách chia thì chuẩn xác — chiếm 40% số câu ngữ pháp Part 5.',
+    accent: 'text-emerald-500 bg-emerald-500/15 border-emerald-400/30',
+    ids: [1, 2, 3, 4],
+  },
+  {
+    key: 'stage2',
+    badge: 'CHẶNG 2 • CẤU TRÚC CÂU NÂNG CAO',
+    title: 'Biến Đổi Câu & Mệnh Đề Phức',
+    desc: 'Làm chủ câu bị động, tường thuật, điều kiện và mệnh đề quan hệ rút gọn.',
+    accent: 'text-sky-500 bg-sky-500/15 border-sky-400/30',
+    ids: [5, 6, 7, 8],
+  },
+  {
+    key: 'stage3',
+    badge: 'CHẶNG 3 • MẢNH GHÉP ĂN ĐIỂM',
+    title: 'Liên Kết Câu & Bẫy Chuyên Sâu',
+    desc: 'Xử lý gọn các câu bẫy giới từ, liên từ, hòa hợp chủ vị và cấu trúc so sánh.',
+    accent: 'text-violet-500 bg-violet-500/15 border-violet-400/30',
+    ids: [9, 10, 11, 12, 13],
+  },
 ];
 
 const GRAMMAR_TOPICS = [
@@ -97,31 +119,30 @@ const MENU_CONFIG = [
 
 const TARGET_OPTIONS = ['600+', '750+', '850+', '990'];
 
-// Bảng màu Aurora, Laser & Particles tự động đổi theo Target Band
 const BAND_AMBIENT_THEMES = {
   '600+': {
-    rgb: '16, 185, 129', // Emerald
+    rgb: '16, 185, 129',
     orb1: 'bg-emerald-400/25',
     orb2: 'bg-teal-400/20',
     spotlightDark: 'rgba(16, 185, 129, 0.14)',
     spotlightLight: 'rgba(16, 185, 129, 0.12)',
   },
   '750+': {
-    rgb: '56, 189, 248', // Cyan/Sky
+    rgb: '56, 189, 248',
     orb1: 'bg-cyan-400/25',
     orb2: 'bg-sky-500/20',
     spotlightDark: 'rgba(56, 189, 248, 0.14)',
     spotlightLight: 'rgba(14, 165, 233, 0.11)',
   },
   '850+': {
-    rgb: '167, 139, 250', // Violet
+    rgb: '167, 139, 250',
     orb1: 'bg-violet-500/25',
     orb2: 'bg-fuchsia-500/20',
     spotlightDark: 'rgba(139, 92, 246, 0.16)',
     spotlightLight: 'rgba(139, 92, 246, 0.11)',
   },
   '990': {
-    rgb: '251, 191, 36', // Amber Gold
+    rgb: '251, 191, 36',
     orb1: 'bg-amber-400/30',
     orb2: 'bg-orange-500/20',
     spotlightDark: 'rgba(251, 191, 36, 0.16)',
@@ -145,7 +166,7 @@ export default function HomePage() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const [vocabSubMenu, setVocabSubMenu] = useState(null);
-  const [grammarSubMenu, setGrammarSubMenu] = useState(null);
+  const [grammarFilter, setGrammarFilter] = useState('all'); // 'all' | 'not_started' | 'in_progress' | 'completed'
   const [exerciseSkill, setExerciseSkill] = useState(null);
   const [exercisePart, setExercisePart] = useState(null);
   const [examBook, setExamBook] = useState(null);
@@ -159,13 +180,9 @@ export default function HomePage() {
   const [leaderboardData, setLeaderboardData] = useState([]);
   const [targetBand, setTargetBand] = useState('750+');
 
-  // Chế độ Sáng / Đấu trường Đêm
   const [darkMode, setDarkMode] = useState(false);
-
-  // Tọa độ chuột cho Spotlight & Parallax nền
   const [mousePos, setMousePos] = useState({ x: 500, y: 300, normX: 0, normY: 0 });
 
-  // Refs cho Canvas Laser Trail + Click Shockwave + Hạt năng lượng
   const laserCanvasRef = useRef(null);
   const trailPointsRef = useRef([]);
   const ripplesRef = useRef([]);
@@ -174,7 +191,6 @@ export default function HomePage() {
   const themeRgbRef = useRef('56, 189, 248');
   const darkModeRef = useRef(false);
 
-  // State cho Vòng quay nhiệm vụ ngẫu nhiên
   const [randomMission, setRandomMission] = useState(null);
   const [isSpinningMission, setIsSpinningMission] = useState(false);
 
@@ -247,7 +263,6 @@ export default function HomePage() {
       const isDark = darkModeRef.current;
       const now = performance.now();
 
-      // 1. VẼ HẠT NĂNG LƯỢNG LƠ LỬNG & PHẢN ỨNG KHI TIA LASER LƯỚT QUA
       const px = pointerRef.current.x;
       const py = pointerRef.current.y;
 
@@ -268,7 +283,6 @@ export default function HomePage() {
 
         if (dist < 130 && dist > 0) {
           boost = 1 - dist / 130;
-          // Đẩy nhẹ hạt dạt ra khi tia laser lướt qua
           p.x += (dx / dist) * boost * 1.4;
           p.y += (dy / dist) * boost * 1.4;
         }
@@ -280,7 +294,6 @@ export default function HomePage() {
         ctx.fill();
       }
 
-      // 2. VẼ DẢI TIA LASER UỐN LƯỢN THEO CHUỘT (TAPERED LASER RIBBON)
       trailPointsRef.current = trailPointsRef.current.filter((pt) => now - pt.time < 320);
       const pts = trailPointsRef.current;
 
@@ -288,10 +301,9 @@ export default function HomePage() {
         for (let i = 1; i < pts.length; i++) {
           const p1 = pts[i - 1];
           const p2 = pts[i];
-          const ageRatio = 1 - (now - p2.time) / 320; // 1 (mới nhất) -> 0 (cũ nhất)
+          const ageRatio = 1 - (now - p2.time) / 320;
           if (ageRatio <= 0) continue;
 
-          // Lớp hào quang ngoài của tia laser
           ctx.beginPath();
           ctx.moveTo(p1.x, p1.y);
           ctx.lineTo(p2.x, p2.y);
@@ -300,7 +312,6 @@ export default function HomePage() {
           ctx.lineCap = 'round';
           ctx.stroke();
 
-          // Lõi laser sáng sắc nét ở giữa
           ctx.beginPath();
           ctx.moveTo(p1.x, p1.y);
           ctx.lineTo(p2.x, p2.y);
@@ -312,7 +323,6 @@ export default function HomePage() {
           ctx.stroke();
         }
 
-        // Điểm sáng hội tụ ngay đầu con trỏ chuột
         const head = pts[pts.length - 1];
         const glowGrad = ctx.createRadialGradient(head.x, head.y, 0, head.x, head.y, 18);
         glowGrad.addColorStop(0, `rgba(${rgb}, 0.8)`);
@@ -323,7 +333,6 @@ export default function HomePage() {
         ctx.fill();
       }
 
-      // 3. VẼ SÓNG XUNG KÍCH & TIA LỬA KHI CLICK CHUỘT
       ripplesRef.current = ripplesRef.current.filter((r) => now - r.start < 650);
       ripplesRef.current.forEach((r) => {
         const progress = (now - r.start) / 650;
@@ -447,7 +456,6 @@ export default function HomePage() {
     }
   };
 
-  // Cập nhật tọa độ chuột cho Spotlight, Parallax & Tia Laser
   const handleGlobalMouseMove = (e) => {
     const { clientX, clientY } = e;
     const normX = (clientX / window.innerWidth - 0.5) * 2;
@@ -461,7 +469,6 @@ export default function HomePage() {
     }
   };
 
-  // Tạo hiệu ứng sóng xung kích + tia lửa khi click chuột
   const handleGlobalClick = (e) => {
     const { clientX, clientY } = e;
     const now = performance.now();
@@ -489,7 +496,6 @@ export default function HomePage() {
     setActiveMenu(item);
     setMobileMenuOpen(false);
     if (item !== 'Từ vựng') setVocabSubMenu(null);
-    if (item !== 'Ngữ pháp') setGrammarSubMenu(null);
     if (item !== 'Bài tập') {
       setExerciseSkill(null);
       setExercisePart(null);
@@ -800,7 +806,224 @@ export default function HomePage() {
     );
   };
 
-  // --- CÁC HÀM RENDER DANH SÁCH THẺ ---
+  // --- CÂY KỸ NĂNG NGỮ PHÁP 13 CHUYÊN ĐỀ CHIA 3 CHẶNG ---
+  const renderGrammarSkillTree = () => {
+    if (loadingProgress) return <LoadingSkeleton darkMode={darkMode} />;
+
+    // Tính trạng thái tổng hợp của từng chuyên đề dựa trên Video, Slide và Luyện tập Sinh tồn
+    const enrichedTopics = GRAMMAR_TOPICS.map((topic) => {
+      const videoStatus = userProgress[`grammar_video_${topic.id}`]?.status || 'not_started';
+      const slideStatus = userProgress[`grammar_slide_${topic.id}`]?.status || 'not_started';
+      const practiceStatus = userProgress[`exercise_grammar_practice_${topic.id}`]?.status || 'not_started';
+
+      const anyCompleted =
+        videoStatus === 'completed' || slideStatus === 'completed' || practiceStatus === 'completed';
+      const anyStarted =
+        videoStatus !== 'not_started' || slideStatus !== 'not_started' || practiceStatus !== 'not_started';
+
+      let overallStatus = 'not_started';
+      if (anyCompleted) overallStatus = 'completed';
+      else if (anyStarted) overallStatus = 'in_progress';
+
+      return {
+        ...topic,
+        videoStatus,
+        slideStatus,
+        practiceStatus,
+        overallStatus,
+      };
+    });
+
+    const completedCount = enrichedTopics.filter((t) => t.overallStatus === 'completed').length;
+    const totalPct = Math.round((completedCount / GRAMMAR_TOPICS.length) * 100);
+
+    const filterTabs = [
+      { key: 'all', label: `Tất cả (${enrichedTopics.length})` },
+      { key: 'not_started', label: `Chưa học (${enrichedTopics.filter((t) => t.overallStatus === 'not_started').length})` },
+      { key: 'in_progress', label: `Đang học (${enrichedTopics.filter((t) => t.overallStatus === 'in_progress').length})` },
+      { key: 'completed', label: `Đã xong (${completedCount})` },
+    ];
+
+    return (
+      <div className="flex flex-col gap-6">
+        {/* HEADER TỔNG QUAN TIẾN ĐỘ NGỮ PHÁP + BỘ LỌC */}
+        <div className={`rounded-3xl border p-5 md:p-6 shadow-sm ${cardSurface}`}>
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div>
+              <div className="inline-flex items-center gap-1.5 text-[10px] font-black uppercase tracking-wider text-emerald-500 bg-emerald-500/15 px-2.5 py-0.5 rounded-full mb-1.5">
+                <span>📐 Lộ trình 13 Chuyên Đề</span>
+              </div>
+              <h2 className={`text-xl md:text-2xl font-black tracking-tight ${headingTextClass}`}>
+                Cây Kỹ Năng Ngữ Pháp TOEIC
+              </h2>
+              <p className={`text-xs md:text-sm mt-1 ${subTextClass}`}>
+                Chọn xem Video, Slide tóm tắt hoặc vào thẳng Đấu trường Sinh tồn trên từng chuyên đề.
+              </p>
+            </div>
+
+            <div className="min-w-[210px]">
+              <div className="flex justify-between items-center text-xs font-extrabold mb-1.5">
+                <span className={subTextClass}>Tiến độ hoàn thành</span>
+                <span className="text-emerald-500">
+                  {completedCount}/13 ({totalPct}%)
+                </span>
+              </div>
+              <div className={`w-full h-2.5 rounded-full overflow-hidden ${darkMode ? 'bg-white/10' : 'bg-slate-200'}`}>
+                <div
+                  className="h-full bg-gradient-to-r from-emerald-500 to-teal-400 rounded-full transition-all duration-700"
+                  style={{ width: `${Math.max(totalPct, completedCount > 0 ? 6 : 0)}%` }}
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* Thanh lọc trạng thái */}
+          <div className={`flex flex-wrap gap-2 mt-5 pt-4 border-t ${darkMode ? 'border-white/10' : 'border-slate-100'}`}>
+            {filterTabs.map((tab) => {
+              const isActive = grammarFilter === tab.key;
+              return (
+                <button
+                  key={tab.key}
+                  onClick={() => setGrammarFilter(tab.key)}
+                  className={`px-3.5 py-1.5 rounded-xl text-xs font-extrabold transition cursor-pointer ${
+                    isActive
+                      ? 'bg-emerald-600 text-white shadow-xs'
+                      : darkMode
+                      ? 'bg-white/5 text-slate-400 hover:bg-white/10 hover:text-white'
+                      : 'bg-slate-100 text-slate-600 hover:bg-slate-200/70'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* HIỂN THỊ 3 CHẶNG KỸ NĂNG */}
+        {GRAMMAR_STAGES.map((stage) => {
+          const stageTopics = enrichedTopics.filter(
+            (t) =>
+              stage.ids.includes(t.id) &&
+              (grammarFilter === 'all' || t.overallStatus === grammarFilter)
+          );
+
+          if (stageTopics.length === 0) return null;
+
+          return (
+            <section key={stage.key} id={`grammar-${stage.key}`} className="space-y-4">
+              {/* Tiêu đề từng Chặng */}
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-1">
+                <div>
+                  <span className={`inline-block text-[10px] font-black uppercase tracking-wider px-2.5 py-0.5 rounded-full border mb-1 ${stage.accent}`}>
+                    {stage.badge}
+                  </span>
+                  <h3 className={`text-base md:text-lg font-black ${headingTextClass}`}>{stage.title}</h3>
+                  <p className={`text-xs ${subTextClass}`}>{stage.desc}</p>
+                </div>
+              </div>
+
+              {/* Lưới thẻ chuyên đề trong chặng */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {stageTopics.map((topic) => (
+                  <div
+                    key={topic.id}
+                    className={`rounded-2xl border p-5 shadow-sm hover:shadow-md transition-all flex flex-col justify-between gap-4 ${cardSurface}`}
+                  >
+                    <div>
+                      <div className="flex items-center justify-between gap-2 mb-2">
+                        <span className="text-[11px] font-black text-emerald-500 bg-emerald-500/15 px-2.5 py-0.5 rounded-lg uppercase">
+                          Bài {topic.id}
+                        </span>
+                        {renderStatusLabel(topic.overallStatus, 'lesson')}
+                      </div>
+
+                      <h4 className={`font-black text-base ${headingTextClass}`}>{topic.title}</h4>
+                      <p className={`text-xs font-medium mt-0.5 ${subTextClass}`}>{topic.subtitle}</p>
+
+                      {/* Dải huy hiệu trạng thái chi tiết từng phần */}
+                      <div className="flex flex-wrap items-center gap-2 mt-3">
+                        <span
+                          className={`text-[10px] font-bold px-2 py-0.5 rounded-md border ${
+                            topic.videoStatus === 'completed'
+                              ? 'bg-emerald-500/15 text-emerald-500 border-emerald-400/30'
+                              : darkMode
+                              ? 'bg-white/5 text-slate-400 border-white/10'
+                              : 'bg-slate-50 text-slate-500 border-slate-200'
+                          }`}
+                        >
+                          {topic.videoStatus === 'completed' ? '✓ Video' : '• Video'}
+                        </span>
+                        <span
+                          className={`text-[10px] font-bold px-2 py-0.5 rounded-md border ${
+                            topic.slideStatus === 'completed'
+                              ? 'bg-emerald-500/15 text-emerald-500 border-emerald-400/30'
+                              : darkMode
+                              ? 'bg-white/5 text-slate-400 border-white/10'
+                              : 'bg-slate-50 text-slate-500 border-slate-200'
+                          }`}
+                        >
+                          {topic.slideStatus === 'completed' ? '✓ Slide' : '• Slide'}
+                        </span>
+                        <span
+                          className={`text-[10px] font-bold px-2 py-0.5 rounded-md border ${
+                            topic.practiceStatus === 'completed'
+                              ? 'bg-amber-500/15 text-amber-500 border-amber-400/30'
+                              : darkMode
+                              ? 'bg-white/5 text-slate-400 border-white/10'
+                              : 'bg-slate-50 text-slate-500 border-slate-200'
+                          }`}
+                        >
+                          {topic.practiceStatus === 'completed' ? '✓ Sinh tồn' : '• Sinh tồn'}
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* 3 NÚT HÀNH ĐỘNG TRỰC TIẾP: VIDEO / SLIDE / LUYỆN TẬP */}
+                    <div className={`pt-3 border-t grid grid-cols-3 gap-2 ${darkMode ? 'border-white/10' : 'border-slate-100'}`}>
+                      <button
+                        onClick={() => handleGrammarTopicNavigation('video', topic.id)}
+                        className={`py-2 px-2 rounded-xl font-extrabold text-xs transition flex items-center justify-center gap-1 cursor-pointer ${
+                          darkMode
+                            ? 'bg-white/10 text-slate-100 hover:bg-emerald-500 hover:text-slate-950'
+                            : 'bg-slate-100 text-slate-700 hover:bg-emerald-600 hover:text-white'
+                        }`}
+                      >
+                        <span>📺</span>
+                        <span>Video</span>
+                      </button>
+
+                      <button
+                        onClick={() => handleGrammarTopicNavigation('slide', topic.id)}
+                        className={`py-2 px-2 rounded-xl font-extrabold text-xs transition flex items-center justify-center gap-1 cursor-pointer ${
+                          darkMode
+                            ? 'bg-white/10 text-slate-100 hover:bg-sky-500 hover:text-slate-950'
+                            : 'bg-slate-100 text-slate-700 hover:bg-sky-600 hover:text-white'
+                        }`}
+                      >
+                        <span>📊</span>
+                        <span>Slide</span>
+                      </button>
+
+                      <button
+                        onClick={() => handleNavigation('grammar_practice', topic.id)}
+                        className="py-2 px-2 rounded-xl font-black text-xs bg-gradient-to-r from-emerald-500 to-teal-500 text-slate-950 hover:brightness-110 shadow-xs transition flex items-center justify-center gap-1 cursor-pointer"
+                      >
+                        <span>⚡</span>
+                        <span>Luyện tập</span>
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </section>
+          );
+        })}
+      </div>
+    );
+  };
+
+  // --- CÁC HÀM RENDER DANH SÁCH THẺ KHÁC ---
   const renderGrammarExerciseCards = () => {
     if (loadingProgress) return <LoadingSkeleton darkMode={darkMode} />;
     const dataList = buildDisplayData(GRAMMAR_TOPICS, 'grammar_practice');
@@ -870,45 +1093,6 @@ export default function HomePage() {
                 <div className="flex gap-2">
                   <button onClick={() => openHistoryModal(`Từ vựng: ${topic.title}`, topic.subtitle, topic.targetLessonId, () => handleVocabTopicNavigation(mode, topic.id, '&restart=true'))} className={`flex-1 py-2.5 rounded-xl font-bold text-xs border transition-all cursor-pointer ${darkMode ? 'border-white/15 text-slate-200 hover:bg-white/10' : 'border-slate-200 text-slate-600 hover:bg-slate-50'}`}>Kết quả</button>
                   <button onClick={() => handleVocabTopicNavigation(mode, topic.id, '&restart=true')} className="flex-1 py-2.5 rounded-xl font-bold text-xs bg-emerald-600 text-white hover:bg-emerald-500 transition-all cursor-pointer">Ôn lại</button>
-                </div>
-              )}
-            </div>
-          </div>
-        ))}
-      </div>
-    );
-  };
-
-  const renderGrammarTopicCards = (mode) => {
-    if (loadingProgress) return <LoadingSkeleton darkMode={darkMode} />;
-    const dataList = buildDisplayData(GRAMMAR_TOPICS, `grammar_${mode}`);
-
-    return (
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 mt-4 w-full">
-        {dataList.map((topic) => (
-          <div key={topic.id} className={`w-full min-h-[165px] rounded-2xl border shadow-sm p-5 flex flex-col justify-between hover:shadow-md transition duration-200 ${cardSurface}`}>
-            <div className="mb-3">
-              <div className="flex items-center justify-between gap-2 mb-1">
-                <span className="text-[10px] font-black text-emerald-500 bg-emerald-500/15 px-2 py-0.5 rounded uppercase">Bài {topic.id}</span>
-                {renderStatusLabel(topic.status, 'lesson')}
-              </div>
-              <h3 className={`font-bold text-sm mt-2 line-clamp-1 ${headingTextClass}`}>{topic.title}</h3>
-              <p className={`text-xs mt-0.5 ${subTextClass}`}>{topic.subtitle}</p>
-            </div>
-            <div className={`mt-auto pt-3 border-t flex flex-col gap-2 ${darkMode ? 'border-white/10' : 'border-slate-100'}`}>
-              {topic.status === 'not_started' && (
-                <button onClick={() => handleGrammarTopicNavigation(mode, topic.id)} className={`w-full py-2.5 rounded-xl font-bold text-xs transition-all cursor-pointer ${darkMode ? 'bg-emerald-500 text-slate-950 hover:bg-emerald-400' : 'bg-slate-900 text-white hover:bg-emerald-600'}`}>Vào học</button>
-              )}
-              {topic.status === 'in_progress' && (
-                <div className="flex gap-2">
-                  <button onClick={() => handleGrammarTopicNavigation(mode, topic.id, '&resume=true')} className="flex-1 py-2.5 rounded-xl font-bold text-xs bg-amber-500 text-white hover:bg-amber-600 transition-all cursor-pointer">Tiếp tục</button>
-                  <button onClick={() => handleGrammarTopicNavigation(mode, topic.id, '&restart=true')} className={`flex-1 py-2.5 rounded-xl font-bold text-xs transition-all cursor-pointer ${darkMode ? 'bg-white/10 text-slate-200 hover:bg-white/20' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}>Học lại</button>
-                </div>
-              )}
-              {topic.status === 'completed' && (
-                <div className="flex gap-2">
-                  <button onClick={() => openHistoryModal(`Bài ${topic.id}: ${topic.title}`, topic.subtitle, topic.targetLessonId, () => handleGrammarTopicNavigation(mode, topic.id, '&restart=true'))} className={`flex-1 py-2.5 rounded-xl font-bold text-xs border transition-all cursor-pointer ${darkMode ? 'border-white/15 text-slate-200 hover:bg-white/10' : 'border-slate-200 text-slate-600 hover:bg-slate-50'}`}>Trạng thái</button>
-                  <button onClick={() => handleGrammarTopicNavigation(mode, topic.id, '&restart=true')} className="flex-1 py-2.5 rounded-xl font-bold text-xs bg-emerald-600 text-white hover:bg-emerald-500 transition-all cursor-pointer">Xem lại</button>
                 </div>
               )}
             </div>
@@ -1165,7 +1349,6 @@ export default function HomePage() {
                     Hoàn thành thêm <strong className="text-white">{Math.max(0, rankInfo.nextTarget - totalCompleted)} bài học</strong> nữa để thăng hạng tiếp theo. Duy trì chuỗi học mỗi ngày nhé!
                   </p>
 
-                  {/* Thanh chọn nhanh Target Band (Đổi màu tia Laser + Aurora toàn trang) */}
                   <div className="mt-5 flex flex-wrap items-center justify-center lg:justify-start gap-2">
                     <span className="text-[11px] font-bold text-slate-400 uppercase mr-1">🎯 Mục tiêu của bạn:</span>
                     {TARGET_OPTIONS.map((band) => (
@@ -1184,7 +1367,6 @@ export default function HomePage() {
                   </div>
                 </div>
 
-                {/* Vòng tròn tiến độ mục tiêu + Streak */}
                 <div className="flex items-center gap-5 bg-white/5 border border-white/10 backdrop-blur-md p-4 sm:p-5 rounded-3xl shrink-0">
                   <div className="relative w-28 h-28 flex items-center justify-center">
                     <svg className="w-28 h-28 -rotate-90" viewBox="0 0 100 100">
@@ -1287,7 +1469,6 @@ export default function HomePage() {
             {/* 3. NHIỆM VỤ HÀNG NGÀY + VÒNG QUAY NGẪU NHIÊN + BỤC VINH QUANG */}
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
               <div className="lg:col-span-7 flex flex-col gap-6">
-                {/* DAILY QUESTS */}
                 <div className={`border rounded-3xl p-5 md:p-6 shadow-sm transition-colors ${cardSurface}`}>
                   <div className="flex items-center justify-between gap-2 mb-4">
                     <div>
@@ -1350,7 +1531,6 @@ export default function HomePage() {
                   </div>
                 </div>
 
-                {/* VÒNG QUAY THỬ THÁCH NGẪU NHIÊN */}
                 <div className="bg-gradient-to-br from-slate-900 via-slate-900 to-emerald-950 rounded-3xl p-5 md:p-6 text-white shadow-lg border border-white/10 relative overflow-hidden">
                   <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
                     <div className="flex items-center gap-2">
@@ -1398,7 +1578,6 @@ export default function HomePage() {
                   )}
                 </div>
 
-                {/* NHẮC NHỞ BÀI ĐANG LÀM DỞ */}
                 {recentIncomplete && (
                   <div className={`p-4 sm:p-5 rounded-2xl border flex flex-wrap justify-between items-center gap-4 ${darkMode ? 'border-amber-400/30 bg-amber-500/10' : 'border-amber-200 bg-amber-50/80'}`}>
                     <div>
@@ -1415,7 +1594,7 @@ export default function HomePage() {
                 )}
               </div>
 
-              {/* BỤC VINH QUANG TOP 1-2-3 (PODIUM LEADERBOARD) */}
+              {/* BỤC VINH QUANG TOP 1-2-3 */}
               <div className={`lg:col-span-5 border rounded-3xl p-5 md:p-6 shadow-sm flex flex-col justify-between h-fit transition-colors ${cardSurface}`}>
                 <div>
                   <div className="flex items-center justify-between mb-5">
@@ -1433,7 +1612,6 @@ export default function HomePage() {
                   ) : (
                     <>
                       <div className={`grid grid-cols-3 gap-2 items-end pt-4 pb-5 px-1 border-b ${darkMode ? 'border-white/10' : 'border-slate-100'}`}>
-                        {/* TOP 2 */}
                         {top3[1] ? (
                           <div className="flex flex-col items-center text-center">
                             <span className="text-lg mb-1">🥈</span>
@@ -1450,7 +1628,6 @@ export default function HomePage() {
                           </div>
                         ) : <div />}
 
-                        {/* TOP 1 */}
                         {top3[0] ? (
                           <div className="flex flex-col items-center text-center">
                             <span className="text-2xl mb-1 animate-bounce">👑</span>
@@ -1467,7 +1644,6 @@ export default function HomePage() {
                           </div>
                         ) : <div />}
 
-                        {/* TOP 3 */}
                         {top3[2] ? (
                           <div className="flex flex-col items-center text-center">
                             <span className="text-lg mb-1">🥉</span>
@@ -1530,37 +1706,7 @@ export default function HomePage() {
       }
 
       case 'Ngữ pháp':
-        if (!grammarSubMenu) {
-          return (
-            <div>
-              <h2 className={`text-xl font-black mb-1 ${headingTextClass}`}>Ngữ pháp trọng tâm (Grammar)</h2>
-              <p className={`text-xs md:text-sm mb-6 ${subTextClass}`}>Chọn hình thức tiếp cận lý thuyết 13 chuyên đề ngữ pháp TOEIC.</p>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-5 max-w-2xl">
-                {GRAMMAR_SUBMENU.map((sub) => (
-                  <button key={sub.key} onClick={() => setGrammarSubMenu(sub.key)} className={`flex flex-col items-start gap-2 p-6 rounded-2xl border shadow-sm hover:shadow-md transition duration-200 text-left group cursor-pointer ${cardSurface}`}>
-                    <span className="text-3xl group-hover:scale-110 transition-transform">{sub.icon}</span>
-                    <span className={`font-bold text-base mt-1 ${headingTextClass}`}>{sub.label}</span>
-                    <span className={`text-xs ${subTextClass}`}>13 chủ đề từ cơ bản đến nâng cao</span>
-                  </button>
-                ))}
-              </div>
-            </div>
-          );
-        } else {
-          const subInfo = GRAMMAR_SUBMENU.find(s => s.key === grammarSubMenu);
-          return (
-            <div>
-              <div className="flex items-center gap-2 mb-2">
-                <button onClick={() => setGrammarSubMenu(null)} className={`text-xs font-bold hover:text-emerald-500 transition cursor-pointer ${subTextClass}`}>← Quay lại Ngữ pháp</button>
-                <span className="text-xs text-slate-400">/</span>
-                <span className="text-xs font-bold text-emerald-500">{subInfo?.label}</span>
-              </div>
-              <h2 className={`text-xl font-black mb-1 ${headingTextClass}`}>{subInfo?.icon} {subInfo?.label}</h2>
-              <p className={`text-xs md:text-sm mb-4 ${subTextClass}`}>Chọn chuyên đề bạn muốn xem bài giảng.</p>
-              {renderGrammarTopicCards(grammarSubMenu)}
-            </div>
-          );
-        }
+        return renderGrammarSkillTree();
 
       case 'Từ vựng':
         if (!vocabSubMenu) {
@@ -1695,11 +1841,8 @@ export default function HomePage() {
         }
       `}</style>
 
-      {/* ===================================================================== */}
-      {/* LỚP NỀN ĐA TẦNG: LƯỚI TỌA ĐỘ + SPOTLIGHT + AURORA + PARALLAX ICONS    */}
-      {/* ===================================================================== */}
+      {/* LỚP NỀN ĐA TẦNG */}
       <div className="fixed inset-0 pointer-events-none z-0 overflow-hidden">
-        {/* 1. Lưới tọa độ kiến trúc */}
         <div
           className={`absolute inset-0 bg-[size:36px_36px] ${
             darkMode
@@ -1708,7 +1851,6 @@ export default function HomePage() {
           }`}
         />
 
-        {/* 2. Đèn pin Spotlight đi theo con trỏ chuột */}
         <div
           className="absolute inset-0 transition-opacity duration-300"
           style={{
@@ -1718,7 +1860,6 @@ export default function HomePage() {
           }}
         />
 
-        {/* 3. Quầng sáng Aurora đổi màu theo Target Band */}
         <div
           className={`absolute -top-24 left-1/4 w-[420px] h-[420px] rounded-full blur-3xl animate-aurora transition-colors duration-700 ${ambientTheme.orb1}`}
         />
@@ -1726,7 +1867,6 @@ export default function HomePage() {
           className={`absolute bottom-0 right-10 w-[460px] h-[460px] rounded-full blur-3xl animate-aurora-reverse transition-colors duration-700 ${ambientTheme.orb2}`}
         />
 
-        {/* 4. Các biểu tượng TOEIC bay lơ lửng có hiệu ứng Parallax theo chuột */}
         {PARALLAX_ICONS.map((item, idx) => (
           <div
             key={idx}
@@ -1743,9 +1883,7 @@ export default function HomePage() {
         ))}
       </div>
 
-      {/* ===================================================================== */}
-      {/* LỚP CANVAS LASER TRAIL + CLICK SHOCKWAVE + HẠT NĂNG LƯỢNG 60FPS       */}
-      {/* ===================================================================== */}
+      {/* LỚP CANVAS LASER TRAIL + CLICK SHOCKWAVE */}
       <canvas
         ref={laserCanvasRef}
         className="hidden md:block fixed inset-0 pointer-events-none z-30"
@@ -1784,7 +1922,6 @@ export default function HomePage() {
         </div>
 
         <div className="flex items-center gap-2.5 sm:gap-3">
-          {/* NÚT CHUYỂN NHANH CHẾ ĐỘ SÁNG / ĐẤU TRƯỜNG ĐÊM */}
           <button
             onClick={handleToggleDarkMode}
             title={darkMode ? 'Chuyển sang giao diện Ban ngày' : 'Chuyển sang Đấu trường Đêm'}
@@ -1874,22 +2011,22 @@ export default function HomePage() {
                   <span>{item.key}</span>
                 </button>
 
+                {/* Menu con Ngữ pháp: nhảy thẳng tới 3 Chặng */}
                 {item.key === 'Ngữ pháp' && isActive && (
                   <div className={`mt-1 ml-3 pl-2 border-l-2 flex flex-col gap-0.5 ${darkMode ? 'border-emerald-500/30' : 'border-emerald-100'}`}>
-                    {GRAMMAR_SUBMENU.map((sub) => (
+                    {GRAMMAR_STAGES.map((st, idx) => (
                       <button
-                        key={sub.key}
-                        onClick={() => setGrammarSubMenu(sub.key)}
+                        key={st.key}
+                        onClick={() => {
+                          setGrammarFilter('all');
+                          document.getElementById(`grammar-${st.key}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                        }}
                         className={`text-left w-full px-3 py-2 rounded-lg text-xs transition flex items-center gap-1.5 cursor-pointer ${
-                          grammarSubMenu === sub.key
-                            ? 'bg-emerald-500/15 text-emerald-500 font-bold'
-                            : darkMode
-                            ? 'text-slate-400 hover:bg-white/5'
-                            : 'text-slate-500 hover:bg-slate-50'
+                          darkMode ? 'text-slate-400 hover:bg-white/5 hover:text-emerald-400' : 'text-slate-500 hover:bg-slate-50 hover:text-emerald-600'
                         }`}
                       >
-                        <span>{sub.icon}</span>
-                        <span>{sub.label}</span>
+                        <span>🚩</span>
+                        <span className="truncate">Chặng {idx + 1} (Bài {st.ids[0]}–{st.ids[st.ids.length - 1]})</span>
                       </button>
                     ))}
                   </div>
@@ -1990,7 +2127,6 @@ export default function HomePage() {
               <span onClick={() => handleMenuClick('Tổng quan')} className="cursor-pointer hover:text-emerald-500">Trang chủ</span>
               <span>/</span>
               <span className="text-emerald-500">{activeMenu}</span>
-              {grammarSubMenu && activeMenu === 'Ngữ pháp' && <><span>/</span><span>{GRAMMAR_SUBMENU.find(s => s.key === grammarSubMenu)?.label}</span></>}
               {vocabSubMenu && activeMenu === 'Từ vựng' && <><span>/</span><span>{VOCAB_SUBMENU.find(s => s.key === vocabSubMenu)?.label}</span></>}
               {exerciseSkill && activeMenu === 'Bài tập' && <><span>/</span><span>{EXERCISE_SKILLS.find(s => s.key === exerciseSkill)?.label}</span></>}
               {examBook && activeMenu === 'Luyện đề' && <><span>/</span><span>{EXAM_BOOKS.find(b => b.key === examBook)?.label}</span></>}
