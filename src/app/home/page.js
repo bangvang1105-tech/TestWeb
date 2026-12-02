@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import { Roboto } from 'next/font/google';
 import { db } from '@/firebase';
@@ -110,11 +110,11 @@ const EXAM_BOOKS = [
 ];
 
 const MENU_CONFIG = [
-  { key: 'Tổng quan', icon: '🏠' },
-  { key: 'Ngữ pháp', icon: '📐' },
-  { key: 'Từ vựng', icon: '🔤' },
-  { key: 'Bài tập', icon: '✍️' },
-  { key: 'Luyện đề', icon: '🎯' },
+  { key: 'Tổng quan', icon: '🏠', short: 'Home' },
+  { key: 'Ngữ pháp', icon: '📐', short: 'Grammar' },
+  { key: 'Từ vựng', icon: '🔤', short: 'Vocab' },
+  { key: 'Bài tập', icon: '✍️', short: 'Practice' },
+  { key: 'Luyện đề', icon: '🎯', short: 'Exams' },
 ];
 
 const TARGET_OPTIONS = ['600+', '750+', '850+', '990'];
@@ -126,6 +126,7 @@ const BAND_AMBIENT_THEMES = {
     orb2: 'bg-teal-400/20',
     spotlightDark: 'rgba(16, 185, 129, 0.14)',
     spotlightLight: 'rgba(16, 185, 129, 0.12)',
+    ringBorder: 'border-emerald-400/30',
   },
   '750+': {
     rgb: '56, 189, 248',
@@ -133,6 +134,7 @@ const BAND_AMBIENT_THEMES = {
     orb2: 'bg-sky-500/20',
     spotlightDark: 'rgba(56, 189, 248, 0.14)',
     spotlightLight: 'rgba(14, 165, 233, 0.11)',
+    ringBorder: 'border-cyan-400/30',
   },
   '850+': {
     rgb: '167, 139, 250',
@@ -140,6 +142,7 @@ const BAND_AMBIENT_THEMES = {
     orb2: 'bg-fuchsia-500/20',
     spotlightDark: 'rgba(139, 92, 246, 0.16)',
     spotlightLight: 'rgba(139, 92, 246, 0.11)',
+    ringBorder: 'border-violet-400/30',
   },
   '990': {
     rgb: '251, 191, 36',
@@ -147,26 +150,34 @@ const BAND_AMBIENT_THEMES = {
     orb2: 'bg-orange-500/20',
     spotlightDark: 'rgba(251, 191, 36, 0.16)',
     spotlightLight: 'rgba(245, 158, 11, 0.13)',
+    ringBorder: 'border-amber-400/40',
   },
 };
 
 const PARALLAX_ICONS = [
-  { label: '990', pos: 'top-24 left-[18%]', depth: 24, size: 'text-2xl font-black' },
-  { label: '🏆', pos: 'top-36 right-[10%]', depth: -30, size: 'text-3xl' },
-  { label: '🎧', pos: 'top-[48%] left-[16%]', depth: -18, size: 'text-2xl' },
-  { label: '⚡', pos: 'top-[55%] right-[8%]', depth: 28, size: 'text-3xl' },
-  { label: 'A+', pos: 'bottom-28 left-[22%]', depth: 20, size: 'text-xl font-black' },
+  { label: '990', pos: 'top-28 left-[22%]', depth: 24, size: 'text-2xl font-black' },
+  { label: '🏆', pos: 'top-40 right-[10%]', depth: -30, size: 'text-3xl' },
+  { label: '🎧', pos: 'top-[52%] left-[20%]', depth: -18, size: 'text-2xl' },
+  { label: '⚡', pos: 'top-[58%] right-[8%]', depth: 28, size: 'text-3xl' },
+  { label: 'A+', pos: 'bottom-28 left-[25%]', depth: 20, size: 'text-xl font-black' },
   { label: '🔥', pos: 'bottom-24 right-[16%]', depth: -24, size: 'text-2xl' },
-  { label: 'ETS', pos: 'top-20 left-[55%]', depth: 16, size: 'text-sm font-black tracking-widest' },
+  { label: 'ETS', pos: 'top-24 left-[58%]', depth: 16, size: 'text-sm font-black tracking-widest' },
 ];
 
 export default function HomePage() {
   const router = useRouter();
   const [activeMenu, setActiveMenu] = useState('Tổng quan');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+
+  // Quick Search (Command Bar)
+  const [searchQuery, setSearchQuery] = useState('');
+  const [searchOpen, setSearchOpen] = useState(false);
+  const searchInputRef = useRef(null);
+  const searchContainerRef = useRef(null);
 
   const [vocabSubMenu, setVocabSubMenu] = useState(null);
-  const [grammarFilter, setGrammarFilter] = useState('all'); // 'all' | 'not_started' | 'in_progress' | 'completed'
+  const [grammarFilter, setGrammarFilter] = useState('all');
   const [exerciseSkill, setExerciseSkill] = useState(null);
   const [exercisePart, setExercisePart] = useState(null);
   const [examBook, setExamBook] = useState(null);
@@ -212,8 +223,10 @@ export default function HomePage() {
     const storedId = localStorage.getItem('userId');
     const savedBand = localStorage.getItem('targetBand');
     const savedTheme = localStorage.getItem('homeDarkMode');
+    const savedCollapse = localStorage.getItem('sidebarCollapsed');
     if (savedBand) setTargetBand(savedBand);
     if (savedTheme === 'true') setDarkMode(true);
+    if (savedCollapse === 'true') setSidebarCollapsed(true);
 
     if (!storedId) {
       router.push('/');
@@ -221,6 +234,30 @@ export default function HomePage() {
       setCurrentUserId(storedId);
     }
   }, [router]);
+
+  // Phím tắt Ctrl + K / Cmd + K để mở thanh tìm kiếm nhanh trên Header
+  useEffect(() => {
+    const handleKeyDown = (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setSearchOpen(true);
+        setTimeout(() => searchInputRef.current?.focus(), 50);
+      } else if (e.key === 'Escape') {
+        setSearchOpen(false);
+      }
+    };
+    const handleClickOutside = (e) => {
+      if (searchContainerRef.current && !searchContainerRef.current.contains(e.target)) {
+        setSearchOpen(false);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      document.removeEventListener('mousedown', handleClickOutside);
+    };
+  }, []);
 
   // ENGINE CANVAS: DẢI LASER ĐUỔI CHUỘT + SÓNG XUNG KÍCH CLICK + HẠT NĂNG LƯỢNG NỀN
   useEffect(() => {
@@ -449,6 +486,14 @@ export default function HomePage() {
     }
   };
 
+  const handleToggleSidebarCollapse = () => {
+    const next = !sidebarCollapsed;
+    setSidebarCollapsed(next);
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('sidebarCollapsed', String(next));
+    }
+  };
+
   const handleChangeTargetBand = (newBand) => {
     setTargetBand(newBand);
     if (typeof window !== 'undefined') {
@@ -529,6 +574,75 @@ export default function HomePage() {
   const handleExamNavigation = (bookKey, testId, mode = 'practice') => {
     router.push(`/exam?book=${bookKey}&test=${testId}&mode=${mode}`);
   };
+
+  // --- DANH MỤC TÌM KIẾM NHANH TRÊN HEADER ---
+  const searchableItems = useMemo(() => {
+    const list = [];
+
+    GRAMMAR_TOPICS.forEach((g) => {
+      list.push({
+        id: `g_${g.id}`,
+        tag: 'Ngữ pháp',
+        icon: '📐',
+        title: `Bài ${g.id}: ${g.title}`,
+        sub: `${g.subtitle} • Xem Video / Slide`,
+        onSelect: () => handleGrammarTopicNavigation('video', g.id),
+      });
+    });
+
+    VOCAB_TOPICS.forEach((v) => {
+      list.push({
+        id: `v_${v.id}`,
+        tag: 'Từ vựng',
+        icon: '🔤',
+        title: `Topic ${v.id}: ${v.title}`,
+        sub: `${v.subtitle} • Học & Flashcards`,
+        onSelect: () => handleVocabTopicNavigation('learn', v.id),
+      });
+    });
+
+    [...EXERCISE_PARTS.listening, ...EXERCISE_PARTS.reading]
+      .filter((p) => p.key !== 'grammar_list')
+      .forEach((p) => {
+        list.push({
+          id: `ex_${p.key}`,
+          tag: 'Bài tập',
+          icon: '✍️',
+          title: p.label,
+          sub: p.detail,
+          onSelect: () => handleExerciseNavigation(p.key),
+        });
+      });
+
+    EXAM_BOOKS.forEach((b) => {
+      list.push({
+        id: `book_${b.key}`,
+        tag: 'Bộ đề',
+        icon: b.icon,
+        title: `Bộ đề ${b.label}`,
+        sub: b.desc,
+        onSelect: () => {
+          setActiveMenu('Luyện đề');
+          setExamBook(b.key);
+        },
+      });
+    });
+
+    return list;
+  }, []);
+
+  const filteredSearchResults = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return searchableItems.slice(0, 6);
+    return searchableItems
+      .filter(
+        (item) =>
+          item.title.toLowerCase().includes(q) ||
+          item.sub.toLowerCase().includes(q) ||
+          item.tag.toLowerCase().includes(q)
+      )
+      .slice(0, 8);
+  }, [searchQuery, searchableItems]);
 
   const handleResumeFromKey = (progressKey) => {
     if (progressKey.startsWith('vocab_')) {
@@ -715,6 +829,59 @@ export default function HomePage() {
   const subTextClass = darkMode ? 'text-slate-400' : 'text-slate-500';
   const headingTextClass = darkMode ? 'text-white' : 'text-slate-800';
 
+  // --- TÍNH TOÁN CẤP BẬC, XP & CHỈ SỐ CHUNG ---
+  const getStudentRankInfo = (completedCount, streak) => {
+    const totalXP = completedCount * 65 + streak * 20;
+    if (completedCount >= 30) {
+      return {
+        title: 'Huyền Thoại 990',
+        badge: '👑',
+        color: 'text-amber-300',
+        ringColor: '#fbbf24',
+        nextTarget: 50,
+        xp: totalXP,
+      };
+    }
+    if (completedCount >= 16) {
+      return {
+        title: 'Cao Thủ Vàng',
+        badge: '🥇',
+        color: 'text-yellow-300',
+        ringColor: '#facc15',
+        nextTarget: 30,
+        xp: totalXP,
+      };
+    }
+    if (completedCount >= 6) {
+      return {
+        title: 'Chiến Binh Bạc',
+        badge: '⚔️',
+        color: 'text-cyan-300',
+        ringColor: '#38bdf8',
+        nextTarget: 16,
+        xp: totalXP,
+      };
+    }
+    return {
+      title: 'Tân Binh Khởi Hành',
+      badge: '🌱',
+      color: 'text-emerald-300',
+      ringColor: '#34d399',
+      nextTarget: 6,
+      xp: totalXP,
+    };
+  };
+
+  const totalCompletedGlobal = useMemo(
+    () => Object.values(userProgress).filter((p) => p.status === 'completed').length,
+    [userProgress]
+  );
+  const globalRankInfo = useMemo(
+    () => getStudentRankInfo(totalCompletedGlobal, userStreak),
+    [totalCompletedGlobal, userStreak]
+  );
+  const globalRankPct = Math.min(100, Math.round((totalCompletedGlobal / globalRankInfo.nextTarget) * 100));
+
   // --- POPUP CHỌN CHẾ ĐỘ THI ---
   const renderExamModePopup = () => {
     if (!selectedTest) return null;
@@ -810,7 +977,6 @@ export default function HomePage() {
   const renderGrammarSkillTree = () => {
     if (loadingProgress) return <LoadingSkeleton darkMode={darkMode} />;
 
-    // Tính trạng thái tổng hợp của từng chuyên đề dựa trên Video, Slide và Luyện tập Sinh tồn
     const enrichedTopics = GRAMMAR_TOPICS.map((topic) => {
       const videoStatus = userProgress[`grammar_video_${topic.id}`]?.status || 'not_started';
       const slideStatus = userProgress[`grammar_slide_${topic.id}`]?.status || 'not_started';
@@ -846,7 +1012,6 @@ export default function HomePage() {
 
     return (
       <div className="flex flex-col gap-6">
-        {/* HEADER TỔNG QUAN TIẾN ĐỘ NGỮ PHÁP + BỘ LỌC */}
         <div className={`rounded-3xl border p-5 md:p-6 shadow-sm ${cardSurface}`}>
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
             <div>
@@ -877,7 +1042,6 @@ export default function HomePage() {
             </div>
           </div>
 
-          {/* Thanh lọc trạng thái */}
           <div className={`flex flex-wrap gap-2 mt-5 pt-4 border-t ${darkMode ? 'border-white/10' : 'border-slate-100'}`}>
             {filterTabs.map((tab) => {
               const isActive = grammarFilter === tab.key;
@@ -900,7 +1064,6 @@ export default function HomePage() {
           </div>
         </div>
 
-        {/* HIỂN THỊ 3 CHẶNG KỸ NĂNG */}
         {GRAMMAR_STAGES.map((stage) => {
           const stageTopics = enrichedTopics.filter(
             (t) =>
@@ -912,7 +1075,6 @@ export default function HomePage() {
 
           return (
             <section key={stage.key} id={`grammar-${stage.key}`} className="space-y-4">
-              {/* Tiêu đề từng Chặng */}
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-1">
                 <div>
                   <span className={`inline-block text-[10px] font-black uppercase tracking-wider px-2.5 py-0.5 rounded-full border mb-1 ${stage.accent}`}>
@@ -923,7 +1085,6 @@ export default function HomePage() {
                 </div>
               </div>
 
-              {/* Lưới thẻ chuyên đề trong chặng */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {stageTopics.map((topic) => (
                   <div
@@ -941,7 +1102,6 @@ export default function HomePage() {
                       <h4 className={`font-black text-base ${headingTextClass}`}>{topic.title}</h4>
                       <p className={`text-xs font-medium mt-0.5 ${subTextClass}`}>{topic.subtitle}</p>
 
-                      {/* Dải huy hiệu trạng thái chi tiết từng phần */}
                       <div className="flex flex-wrap items-center gap-2 mt-3">
                         <span
                           className={`text-[10px] font-bold px-2 py-0.5 rounded-md border ${
@@ -979,7 +1139,6 @@ export default function HomePage() {
                       </div>
                     </div>
 
-                    {/* 3 NÚT HÀNH ĐỘNG TRỰC TIẾP: VIDEO / SLIDE / LUYỆN TẬP */}
                     <div className={`pt-3 border-t grid grid-cols-3 gap-2 ${darkMode ? 'border-white/10' : 'border-slate-100'}`}>
                       <button
                         onClick={() => handleGrammarTopicNavigation('video', topic.id)}
@@ -1186,49 +1345,6 @@ export default function HomePage() {
     );
   };
 
-  // --- TÍNH TOÁN CẤP BẬC, XP & LỘ TRÌNH 4 TRẠM ---
-  const getStudentRankInfo = (completedCount, streak) => {
-    const totalXP = completedCount * 65 + streak * 20;
-    if (completedCount >= 30) {
-      return {
-        title: 'Huyền Thoại 990',
-        badge: '👑',
-        color: 'text-amber-300',
-        ringColor: '#fbbf24',
-        nextTarget: 50,
-        xp: totalXP,
-      };
-    }
-    if (completedCount >= 16) {
-      return {
-        title: 'Cao Thủ Vàng',
-        badge: '🥇',
-        color: 'text-yellow-300',
-        ringColor: '#facc15',
-        nextTarget: 30,
-        xp: totalXP,
-      };
-    }
-    if (completedCount >= 6) {
-      return {
-        title: 'Chiến Binh Bạc',
-        badge: '⚔️',
-        color: 'text-cyan-300',
-        ringColor: '#38bdf8',
-        nextTarget: 16,
-        xp: totalXP,
-      };
-    }
-    return {
-      title: 'Tân Binh Khởi Hành',
-      badge: '🌱',
-      color: 'text-emerald-300',
-      ringColor: '#34d399',
-      nextTarget: 6,
-      xp: totalXP,
-    };
-  };
-
   const renderContent = () => {
     switch (activeMenu) {
       case 'Tổng quan': {
@@ -1241,8 +1357,8 @@ export default function HomePage() {
         const exerciseDone = completedEntries.filter(([k]) => k.startsWith('exercise_')).length;
         const examDone = completedEntries.filter(([k]) => k.startsWith('exam_')).length;
 
-        const rankInfo = getStudentRankInfo(totalCompleted, userStreak);
-        const progressPct = Math.min(100, Math.round((totalCompleted / rankInfo.nextTarget) * 100));
+        const rankInfo = globalRankInfo;
+        const progressPct = globalRankPct;
         const circleRadius = 42;
         const circleCircumference = 2 * Math.PI * circleRadius;
         const strokeDashoffset = circleCircumference - (progressPct / 100) * circleCircumference;
@@ -1889,67 +2005,206 @@ export default function HomePage() {
         className="hidden md:block fixed inset-0 pointer-events-none z-30"
       />
 
-      {/* HEADER CỐ ĐỊNH */}
-      <header
-        className={`h-14 border-b px-4 md:px-6 flex items-center justify-between fixed top-0 left-0 right-0 z-40 backdrop-blur-xl transition-colors ${
-          darkMode
-            ? 'bg-slate-950/80 border-white/10'
-            : 'bg-white/85 border-slate-200/80 shadow-xs'
-        }`}
-      >
-        <div className="flex items-center gap-3">
-          <button
-            onClick={() => setMobileMenuOpen(true)}
-            className={`md:hidden p-2 rounded-xl transition ${darkMode ? 'text-slate-300 hover:bg-white/10' : 'text-slate-600 hover:bg-slate-100'}`}
-            aria-label="Mở menu"
-          >
-            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M4 6h16M4 12h16M4 18h16" />
-            </svg>
-          </button>
+      {/* ===================================================================== */}
+      {/* FLOATING GLASS COMMAND HEADER (THANH TRÊN DẠNG KÍNH NỔI)              */}
+      {/* ===================================================================== */}
+      <header className="fixed top-3 left-3 right-3 md:left-4 md:right-4 z-40">
+        <div
+          className={`h-14 rounded-2xl border px-3.5 md:px-5 flex items-center justify-between gap-3 backdrop-blur-2xl shadow-lg transition-all ${
+            darkMode
+              ? `bg-slate-900/75 ${ambientTheme.ringBorder} shadow-black/30`
+              : 'bg-white/85 border-slate-200/90 shadow-slate-200/50'
+          }`}
+        >
+          {/* CỤM TRÁI: NÚT MOBILE + LOGO THƯƠNG HIỆU PHÁT SÁNG */}
+          <div className="flex items-center gap-2.5 shrink-0">
+            <button
+              onClick={() => setMobileMenuOpen(true)}
+              className={`md:hidden p-2 rounded-xl transition ${darkMode ? 'text-slate-300 hover:bg-white/10' : 'text-slate-600 hover:bg-slate-100'}`}
+              aria-label="Mở menu"
+            >
+              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M4 6h16M4 12h16M4 18h16" />
+              </svg>
+            </button>
 
-          <div
-            onClick={() => handleMenuClick('Tổng quan')}
-            className="flex items-center gap-2 cursor-pointer"
-          >
-            <span className="w-8 h-8 rounded-xl bg-emerald-600 text-white font-black flex items-center justify-center text-sm shadow-sm">
-              TB
-            </span>
-            <span className={`font-black text-base md:text-lg tracking-tight ${headingTextClass}`}>
-              TOEIC <span className="text-emerald-500">Thầy Băng</span>
-            </span>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-2.5 sm:gap-3">
-          <button
-            onClick={handleToggleDarkMode}
-            title={darkMode ? 'Chuyển sang giao diện Ban ngày' : 'Chuyển sang Đấu trường Đêm'}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-extrabold border transition cursor-pointer ${
-              darkMode
-                ? 'bg-white/10 border-white/15 text-amber-300 hover:bg-white/15'
-                : 'bg-slate-100 border-slate-200 text-slate-700 hover:bg-slate-200/70'
-            }`}
-          >
-            <span>{darkMode ? '☀️' : '🌙'}</span>
-            <span className="hidden sm:inline">{darkMode ? 'Ban ngày' : 'Đấu trường Đêm'}</span>
-          </button>
-
-          <div className={`hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-full ${darkMode ? 'bg-white/10' : 'bg-slate-100'}`}>
-            <span className="w-2 h-2 rounded-full bg-emerald-500"></span>
-            <span className={`text-xs font-bold ${darkMode ? 'text-slate-200' : 'text-slate-700'}`}>{isMounted ? currentUserId : 'Học viên'}</span>
+            <div
+              onClick={() => handleMenuClick('Tổng quan')}
+              className="flex items-center gap-2.5 cursor-pointer group"
+            >
+              <div className="relative">
+                <div className="absolute -inset-0.5 rounded-xl bg-gradient-to-r from-emerald-400 to-cyan-400 blur opacity-50 group-hover:opacity-90 transition" />
+                <span className="relative w-8 h-8 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 text-white font-black flex items-center justify-center text-sm shadow-sm">
+                  TB
+                </span>
+              </div>
+              <div className="leading-none">
+                <span className={`font-black text-sm md:text-base tracking-tight block ${headingTextClass}`}>
+                  TOEIC <span className="text-emerald-500">Thầy Băng</span>
+                </span>
+                <span className="hidden sm:inline-block text-[10px] font-bold text-emerald-500/90 tracking-wider uppercase mt-0.5">
+                  Arena 990
+                </span>
+              </div>
+            </div>
           </div>
 
-          <button
-            onClick={handleLogout}
-            className={`font-bold text-xs px-3.5 py-2 rounded-xl transition duration-200 cursor-pointer ${
-              darkMode
-                ? 'bg-white/10 text-slate-300 hover:bg-rose-500/20 hover:text-rose-300'
-                : 'bg-slate-100 hover:bg-rose-50 hover:text-rose-600 text-slate-600'
-            }`}
-          >
-            Đăng xuất
-          </button>
+          {/* CỤM GIỮA: THANH TÌM KIẾM NHANH BÀI HỌC (COMMAND SEARCH CTRL + K) */}
+          <div ref={searchContainerRef} className="relative flex-1 max-w-md mx-2 hidden sm:block">
+            <div
+              onClick={() => {
+                setSearchOpen(true);
+                setTimeout(() => searchInputRef.current?.focus(), 20);
+              }}
+              className={`flex items-center gap-2 px-3.5 py-1.5 rounded-xl border text-xs transition cursor-text ${
+                searchOpen
+                  ? darkMode
+                    ? 'bg-slate-950 border-emerald-400/60 ring-2 ring-emerald-500/20'
+                    : 'bg-white border-emerald-500 ring-2 ring-emerald-500/15'
+                  : darkMode
+                  ? 'bg-white/5 border-white/10 hover:bg-white/10 text-slate-400'
+                  : 'bg-slate-100/80 border-slate-200/80 hover:bg-slate-100 text-slate-500'
+              }`}
+            >
+              <span>🔍</span>
+              <input
+                ref={searchInputRef}
+                type="text"
+                value={searchQuery}
+                onFocus={() => setSearchOpen(true)}
+                onChange={(e) => {
+                  setSearchQuery(e.target.value);
+                  setSearchOpen(true);
+                }}
+                placeholder="Tìm nhanh chuyên đề, từ vựng, bộ đề..."
+                className={`w-full bg-transparent outline-none font-medium ${
+                  darkMode ? 'text-white placeholder-slate-400' : 'text-slate-800 placeholder-slate-400'
+                }`}
+              />
+              {searchQuery ? (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setSearchQuery('');
+                  }}
+                  className="text-slate-400 hover:text-emerald-500 font-bold"
+                >
+                  ✕
+                </button>
+              ) : (
+                <kbd
+                  className={`hidden lg:inline-block px-1.5 py-0.5 text-[10px] font-black rounded border shrink-0 ${
+                    darkMode ? 'bg-white/10 border-white/15 text-slate-300' : 'bg-white border-slate-200 text-slate-400'
+                  }`}
+                >
+                  Ctrl K
+                </kbd>
+              )}
+            </div>
+
+            {/* DROPDOWN KẾT QUẢ TÌM KIẾM NHANH */}
+            {searchOpen && (
+              <div
+                className={`absolute left-0 right-0 mt-2 rounded-2xl border shadow-2xl overflow-hidden z-50 backdrop-blur-2xl ${
+                  darkMode
+                    ? 'bg-slate-900/95 border-white/15 text-slate-100'
+                    : 'bg-white/95 border-slate-200 text-slate-800'
+                }`}
+              >
+                <div className={`px-3.5 py-2 text-[10px] font-black uppercase tracking-wider border-b flex justify-between ${darkMode ? 'border-white/10 text-slate-400' : 'border-slate-100 text-slate-400'}`}>
+                  <span>{searchQuery.trim() ? 'Kết quả tìm kiếm' : 'Gợi ý truy cập nhanh'}</span>
+                  <span>Bấm để mở ngay ↵</span>
+                </div>
+                <div className="max-h-72 overflow-y-auto divide-y divide-slate-500/10">
+                  {filteredSearchResults.length === 0 ? (
+                    <div className="p-5 text-center text-xs text-slate-400">
+                      Không tìm thấy nội dung khớp với &ldquo;{searchQuery}&rdquo;
+                    </div>
+                  ) : (
+                    filteredSearchResults.map((item) => (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => {
+                          setSearchOpen(false);
+                          setSearchQuery('');
+                          item.onSelect();
+                        }}
+                        className={`w-full text-left px-3.5 py-2.5 flex items-center justify-between gap-3 transition cursor-pointer ${
+                          darkMode ? 'hover:bg-white/10' : 'hover:bg-emerald-50/70'
+                        }`}
+                      >
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <span className="text-base shrink-0">{item.icon}</span>
+                          <div className="min-w-0">
+                            <div className="text-xs font-extrabold truncate">{item.title}</div>
+                            <div className={`text-[11px] truncate ${subTextClass}`}>{item.sub}</div>
+                          </div>
+                        </div>
+                        <span className="text-[10px] font-black px-2 py-0.5 rounded-md bg-emerald-500/15 text-emerald-500 shrink-0">
+                          {item.tag}
+                        </span>
+                      </button>
+                    ))
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* CỤM PHẢI: CHỈ SỐ SỐNG (STREAK / XP) + SÁNG/ĐÊM + USER */}
+          <div className="flex items-center gap-2 shrink-0">
+            {/* Cụm Streak & XP Live */}
+            <div
+              className={`hidden xl:flex items-center gap-2 px-3 py-1 rounded-xl border text-[11px] font-black ${
+                darkMode
+                  ? 'bg-white/5 border-white/10 text-slate-200'
+                  : 'bg-slate-50 border-slate-200/80 text-slate-700'
+              }`}
+            >
+              <span className="text-amber-500">🔥 {userStreak}d</span>
+              <span className="opacity-30">|</span>
+              <span className="text-emerald-500">⚡ {globalRankInfo.xp} XP</span>
+              <span className="opacity-30">|</span>
+              <span className="text-cyan-500">🎯 {targetBand}</span>
+            </div>
+
+            {/* Nút Sáng / Đêm */}
+            <button
+              onClick={handleToggleDarkMode}
+              title={darkMode ? 'Chuyển sang giao diện Ban ngày' : 'Chuyển sang Đấu trường Đêm'}
+              className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-extrabold border transition cursor-pointer ${
+                darkMode
+                  ? 'bg-white/10 border-white/15 text-amber-300 hover:bg-white/15'
+                  : 'bg-slate-100 border-slate-200 text-slate-700 hover:bg-slate-200/70'
+              }`}
+            >
+              <span>{darkMode ? '☀️' : '🌙'}</span>
+              <span className="hidden lg:inline">{darkMode ? 'Ban ngày' : 'Đêm'}</span>
+            </button>
+
+            {/* Badge tên học viên */}
+            <div className={`hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-xl border ${darkMode ? 'bg-white/5 border-white/10' : 'bg-slate-100/80 border-slate-200/70'}`}>
+              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+              <span className={`text-xs font-extrabold max-w-[90px] truncate ${darkMode ? 'text-slate-200' : 'text-slate-700'}`}>
+                {isMounted ? currentUserId : 'Học viên'}
+              </span>
+            </div>
+
+            {/* Nút Đăng xuất */}
+            <button
+              onClick={handleLogout}
+              title="Đăng xuất"
+              className={`font-bold text-xs px-3 py-1.5 rounded-xl border transition duration-200 cursor-pointer ${
+                darkMode
+                  ? 'bg-white/5 border-white/10 text-slate-300 hover:bg-rose-500/20 hover:border-rose-400/40 hover:text-rose-300'
+                  : 'bg-slate-100 border-slate-200/80 hover:bg-rose-50 hover:border-rose-200 hover:text-rose-600 text-slate-600'
+              }`}
+            >
+              Thoát
+            </button>
+          </div>
         </div>
       </header>
 
@@ -1957,170 +2212,303 @@ export default function HomePage() {
       {mobileMenuOpen && (
         <div className="fixed inset-0 z-50 md:hidden flex">
           <div className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs" onClick={() => setMobileMenuOpen(false)} />
-          <div className={`relative w-72 max-w-[80vw] h-full shadow-2xl flex flex-col p-5 z-10 overflow-y-auto ${darkMode ? 'bg-slate-900 text-white' : 'bg-white text-slate-800'}`}>
-            <div className={`flex items-center justify-between pb-4 border-b mb-4 ${darkMode ? 'border-white/10' : 'border-slate-100'}`}>
-              <span className="font-black text-base">TOEIC <span className="text-emerald-500">Thầy Băng</span></span>
-              <button onClick={() => setMobileMenuOpen(false)} className={`w-8 h-8 rounded-full flex items-center justify-center ${darkMode ? 'bg-white/10 text-slate-300' : 'bg-slate-100 text-slate-500'}`}>✕</button>
+          <div className={`relative w-72 max-w-[80vw] h-full shadow-2xl flex flex-col justify-between p-5 z-10 overflow-y-auto ${darkMode ? 'bg-slate-900 text-white' : 'bg-white text-slate-800'}`}>
+            <div>
+              <div className={`flex items-center justify-between pb-4 border-b mb-4 ${darkMode ? 'border-white/10' : 'border-slate-100'}`}>
+                <span className="font-black text-base">TOEIC <span className="text-emerald-500">Thầy Băng</span></span>
+                <button onClick={() => setMobileMenuOpen(false)} className={`w-8 h-8 rounded-full flex items-center justify-center ${darkMode ? 'bg-white/10 text-slate-300' : 'bg-slate-100 text-slate-500'}`}>✕</button>
+              </div>
+              <div className="flex flex-col gap-1.5">
+                {MENU_CONFIG.map((item) => (
+                  <button
+                    key={item.key}
+                    onClick={() => handleMenuClick(item.key)}
+                    className={`flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-bold transition ${
+                      activeMenu === item.key
+                        ? 'bg-emerald-600 text-white shadow-sm'
+                        : darkMode
+                        ? 'text-slate-300 hover:bg-white/10'
+                        : 'text-slate-600 hover:bg-slate-100'
+                    }`}
+                  >
+                    <span>{item.icon}</span>
+                    <span>{item.key}</span>
+                  </button>
+                ))}
+              </div>
             </div>
-            <div className="flex flex-col gap-1.5">
-              {MENU_CONFIG.map((item) => (
-                <button
-                  key={item.key}
-                  onClick={() => handleMenuClick(item.key)}
-                  className={`flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-bold transition ${
-                    activeMenu === item.key
-                      ? 'bg-emerald-600 text-white shadow-sm'
-                      : darkMode
-                      ? 'text-slate-300 hover:bg-white/10'
-                      : 'text-slate-600 hover:bg-slate-100'
-                  }`}
-                >
-                  <span>{item.icon}</span>
-                  <span>{item.key}</span>
-                </button>
-              ))}
+
+            {/* Mini Profile trên Mobile Drawer */}
+            <div className={`mt-6 p-4 rounded-2xl border ${darkMode ? 'bg-white/5 border-white/10' : 'bg-slate-50 border-slate-200/80'}`}>
+              <div className="flex items-center gap-2.5 mb-2">
+                <span className="text-xl">{globalRankInfo.badge}</span>
+                <div>
+                  <div className="text-xs font-black">{globalRankInfo.title}</div>
+                  <div className="text-[11px] text-amber-500 font-bold">{globalRankInfo.xp} XP • 🔥 {userStreak} ngày</div>
+                </div>
+              </div>
+              <button
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  pickRandomMission(false);
+                  setActiveMenu('Tổng quan');
+                }}
+                className="w-full mt-2 py-2 rounded-xl bg-emerald-500 text-slate-950 font-black text-xs"
+              >
+                ⚡ Quay thử thách ngay
+              </button>
             </div>
           </div>
         </div>
       )}
 
-      <div className="flex flex-1 pt-14 relative z-10">
-        {/* SIDEBAR DESKTOP */}
+      <div className="flex flex-1 pt-20 relative z-10">
+        {/* ===================================================================== */}
+        {/* FLOATING GLASS SIDEBAR (ĐẢO KÍNH NỔI BÊN TRÁI + MINI PROFILE)         */}
+        {/* ===================================================================== */}
         <aside
-          className={`w-56 border-r flex-col py-5 px-3 gap-1 fixed left-0 top-14 bottom-0 overflow-y-auto hidden md:flex backdrop-blur-xl transition-colors ${
+          className={`fixed left-4 top-20 bottom-4 z-30 hidden md:flex flex-col justify-between rounded-3xl border backdrop-blur-2xl shadow-xl transition-all duration-300 ${
+            sidebarCollapsed ? 'w-[76px] px-2.5 py-4' : 'w-60 px-3.5 py-4'
+          } ${
             darkMode
-              ? 'bg-slate-950/75 border-white/10'
-              : 'bg-white/80 border-slate-200/80'
+              ? `bg-slate-900/75 ${ambientTheme.ringBorder} shadow-black/30`
+              : 'bg-white/85 border-slate-200/90 shadow-slate-200/60'
           }`}
         >
-          {MENU_CONFIG.map((item) => {
-            const isActive = activeMenu === item.key;
-            return (
-              <div key={item.key}>
-                <button
-                  onClick={() => handleMenuClick(item.key)}
-                  className={`text-left w-full px-3.5 py-2.5 rounded-xl text-xs font-bold transition duration-150 flex items-center gap-2.5 cursor-pointer ${
-                    isActive
-                      ? 'bg-emerald-600 text-white shadow-sm shadow-emerald-600/20'
-                      : darkMode
-                      ? 'text-slate-300 hover:bg-white/10'
-                      : 'text-slate-600 hover:bg-slate-100'
-                  }`}
-                >
-                  <span className="text-base">{item.icon}</span>
-                  <span>{item.key}</span>
-                </button>
+          {/* PHẦN TRÊN: NÚT THU GỌN + DANH SÁCH MENU */}
+          <div className="flex flex-col gap-1.5 overflow-y-auto pr-0.5">
+            <div className={`flex items-center ${sidebarCollapsed ? 'justify-center' : 'justify-between px-2'} mb-2`}>
+              {!sidebarCollapsed && (
+                <span className={`text-[10px] font-black uppercase tracking-widest ${subTextClass}`}>
+                  Điều hướng
+                </span>
+              )}
+              <button
+                onClick={handleToggleSidebarCollapse}
+                title={sidebarCollapsed ? 'Mở rộng thanh điều hướng' : 'Thu gọn thanh điều hướng'}
+                className={`w-7 h-7 rounded-xl border flex items-center justify-center text-xs font-black transition cursor-pointer ${
+                  darkMode
+                    ? 'bg-white/5 border-white/10 text-slate-300 hover:bg-white/15'
+                    : 'bg-slate-100 border-slate-200 text-slate-600 hover:bg-slate-200'
+                }`}
+              >
+                {sidebarCollapsed ? '▶' : '◀'}
+              </button>
+            </div>
 
-                {/* Menu con Ngữ pháp: nhảy thẳng tới 3 Chặng */}
-                {item.key === 'Ngữ pháp' && isActive && (
-                  <div className={`mt-1 ml-3 pl-2 border-l-2 flex flex-col gap-0.5 ${darkMode ? 'border-emerald-500/30' : 'border-emerald-100'}`}>
-                    {GRAMMAR_STAGES.map((st, idx) => (
-                      <button
-                        key={st.key}
-                        onClick={() => {
-                          setGrammarFilter('all');
-                          document.getElementById(`grammar-${st.key}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                        }}
-                        className={`text-left w-full px-3 py-2 rounded-lg text-xs transition flex items-center gap-1.5 cursor-pointer ${
-                          darkMode ? 'text-slate-400 hover:bg-white/5 hover:text-emerald-400' : 'text-slate-500 hover:bg-slate-50 hover:text-emerald-600'
-                        }`}
-                      >
-                        <span>🚩</span>
-                        <span className="truncate">Chặng {idx + 1} (Bài {st.ids[0]}–{st.ids[st.ids.length - 1]})</span>
-                      </button>
-                    ))}
-                  </div>
-                )}
+            {MENU_CONFIG.map((item) => {
+              const isActive = activeMenu === item.key;
+              return (
+                <div key={item.key}>
+                  <button
+                    onClick={() => handleMenuClick(item.key)}
+                    title={sidebarCollapsed ? item.key : undefined}
+                    className={`relative w-full rounded-2xl text-xs font-extrabold transition-all duration-200 flex items-center ${
+                      sidebarCollapsed ? 'justify-center py-3 px-0' : 'justify-between px-3.5 py-2.5'
+                    } cursor-pointer ${
+                      isActive
+                        ? 'bg-gradient-to-r from-emerald-500 to-teal-500 text-slate-950 shadow-md shadow-emerald-500/25'
+                        : darkMode
+                        ? 'text-slate-300 hover:bg-white/10 hover:text-white'
+                        : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                    }`}
+                  >
+                    <div className="flex items-center gap-2.5">
+                      <span className="text-base leading-none">{item.icon}</span>
+                      {!sidebarCollapsed && <span>{item.key}</span>}
+                    </div>
+                    {!sidebarCollapsed && isActive && (
+                      <span className="w-1.5 h-1.5 rounded-full bg-slate-950" />
+                    )}
+                  </button>
 
-                {item.key === 'Từ vựng' && isActive && (
-                  <div className={`mt-1 ml-3 pl-2 border-l-2 flex flex-col gap-0.5 ${darkMode ? 'border-emerald-500/30' : 'border-emerald-100'}`}>
-                    {VOCAB_SUBMENU.map((sub) => (
-                      <button
-                        key={sub.key}
-                        onClick={() => setVocabSubMenu(sub.key)}
-                        className={`text-left w-full px-3 py-2 rounded-lg text-xs transition flex items-center gap-1.5 cursor-pointer ${
-                          vocabSubMenu === sub.key
-                            ? 'bg-emerald-500/15 text-emerald-500 font-bold'
-                            : darkMode
-                            ? 'text-slate-400 hover:bg-white/5'
-                            : 'text-slate-500 hover:bg-slate-50'
-                        }`}
-                      >
-                        <span>{sub.icon}</span>
-                        <span className="truncate">{sub.label}</span>
-                      </button>
-                    ))}
-                  </div>
-                )}
-
-                {item.key === 'Bài tập' && isActive && (
-                  <div className={`mt-1 ml-3 pl-2 border-l-2 flex flex-col gap-0.5 ${darkMode ? 'border-emerald-500/30' : 'border-emerald-100'}`}>
-                    {EXERCISE_SKILLS.map((skill) => (
-                      <div key={skill.key} className="flex flex-col">
+                  {/* Menu con chỉ hiện khi Sidebar đang mở rộng */}
+                  {!sidebarCollapsed && item.key === 'Ngữ pháp' && isActive && (
+                    <div className={`mt-1 ml-3 pl-2 border-l-2 flex flex-col gap-0.5 ${darkMode ? 'border-emerald-500/30' : 'border-emerald-200'}`}>
+                      {GRAMMAR_STAGES.map((st, idx) => (
                         <button
-                          onClick={() => { setExerciseSkill(skill.key); setExercisePart(null); }}
-                          className={`text-left w-full px-3 py-2 rounded-lg text-xs transition flex items-center gap-1.5 cursor-pointer ${
-                            exerciseSkill === skill.key
+                          key={st.key}
+                          onClick={() => {
+                            setGrammarFilter('all');
+                            document.getElementById(`grammar-${st.key}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                          }}
+                          className={`text-left w-full px-3 py-1.5 rounded-lg text-[11px] font-semibold transition flex items-center gap-1.5 cursor-pointer ${
+                            darkMode ? 'text-slate-400 hover:bg-white/5 hover:text-emerald-400' : 'text-slate-500 hover:bg-slate-50 hover:text-emerald-600'
+                          }`}
+                        >
+                          <span>🚩</span>
+                          <span className="truncate">Chặng {idx + 1} (Bài {st.ids[0]}–{st.ids[st.ids.length - 1]})</span>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+
+                  {!sidebarCollapsed && item.key === 'Từ vựng' && isActive && (
+                    <div className={`mt-1 ml-3 pl-2 border-l-2 flex flex-col gap-0.5 ${darkMode ? 'border-emerald-500/30' : 'border-emerald-200'}`}>
+                      {VOCAB_SUBMENU.map((sub) => (
+                        <button
+                          key={sub.key}
+                          onClick={() => setVocabSubMenu(sub.key)}
+                          className={`text-left w-full px-3 py-1.5 rounded-lg text-[11px] transition flex items-center gap-1.5 cursor-pointer ${
+                            vocabSubMenu === sub.key
                               ? 'bg-emerald-500/15 text-emerald-500 font-bold'
                               : darkMode
                               ? 'text-slate-400 hover:bg-white/5'
                               : 'text-slate-500 hover:bg-slate-50'
                           }`}
                         >
-                          <span>{skill.icon}</span>
-                          <span>{skill.label}</span>
+                          <span>{sub.icon}</span>
+                          <span className="truncate">{sub.label}</span>
                         </button>
-                        {exerciseSkill === skill.key && (
-                          <div className={`mt-0.5 ml-3 pl-2 border-l flex flex-col gap-0.5 ${darkMode ? 'border-white/10' : 'border-slate-200'}`}>
-                            {EXERCISE_PARTS[skill.key].map((part) => (
-                              <button
-                                key={part.key}
-                                onClick={() => { setExercisePart(part.key); handleExerciseNavigation(part.key); }}
-                                className={`text-left w-full py-1.5 px-2 rounded-md text-[11px] transition line-clamp-1 cursor-pointer ${
-                                  exercisePart === part.key
-                                    ? 'text-emerald-500 font-bold bg-emerald-500/10'
-                                    : darkMode
-                                    ? 'text-slate-500 hover:text-slate-200'
-                                    : 'text-slate-400 hover:text-slate-700'
-                                }`}
-                              >
-                                {part.key === 'grammar_list' ? 'Ngữ pháp (13 bài)' : `Part ${part.key.split('_p')[1]?.toUpperCase()}`}
-                              </button>
-                            ))}
-                          </div>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                )}
+                      ))}
+                    </div>
+                  )}
 
-                {item.key === 'Luyện đề' && isActive && (
-                  <div className={`mt-1 ml-3 pl-2 border-l-2 flex flex-col gap-0.5 ${darkMode ? 'border-emerald-500/30' : 'border-emerald-100'}`}>
-                    {EXAM_BOOKS.map((book) => (
-                      <button
-                        key={book.key}
-                        onClick={() => setExamBook(book.key)}
-                        className={`text-left w-full px-3 py-2 rounded-lg text-xs transition flex items-center gap-1.5 cursor-pointer ${
-                          examBook === book.key
-                            ? 'bg-emerald-500/15 text-emerald-500 font-bold'
-                            : darkMode
-                            ? 'text-slate-400 hover:bg-white/5'
-                            : 'text-slate-500 hover:bg-slate-50'
-                        }`}
-                      >
-                        <span>{book.icon}</span>
-                        <span>{book.label}</span>
-                      </button>
-                    ))}
-                  </div>
-                )}
+                  {!sidebarCollapsed && item.key === 'Bài tập' && isActive && (
+                    <div className={`mt-1 ml-3 pl-2 border-l-2 flex flex-col gap-0.5 ${darkMode ? 'border-emerald-500/30' : 'border-emerald-200'}`}>
+                      {EXERCISE_SKILLS.map((skill) => (
+                        <div key={skill.key} className="flex flex-col">
+                          <button
+                            onClick={() => { setExerciseSkill(skill.key); setExercisePart(null); }}
+                            className={`text-left w-full px-3 py-1.5 rounded-lg text-[11px] transition flex items-center gap-1.5 cursor-pointer ${
+                              exerciseSkill === skill.key
+                                ? 'bg-emerald-500/15 text-emerald-500 font-bold'
+                                : darkMode
+                                ? 'text-slate-400 hover:bg-white/5'
+                                : 'text-slate-500 hover:bg-slate-50'
+                            }`}
+                          >
+                            <span>{skill.icon}</span>
+                            <span>{skill.label}</span>
+                          </button>
+                          {exerciseSkill === skill.key && (
+                            <div className={`mt-0.5 ml-3 pl-2 border-l flex flex-col gap-0.5 ${darkMode ? 'border-white/10' : 'border-slate-200'}`}>
+                              {EXERCISE_PARTS[skill.key].map((part) => (
+                                <button
+                                  key={part.key}
+                                  onClick={() => { setExercisePart(part.key); handleExerciseNavigation(part.key); }}
+                                  className={`text-left w-full py-1 px-2 rounded-md text-[11px] transition line-clamp-1 cursor-pointer ${
+                                    exercisePart === part.key
+                                      ? 'text-emerald-500 font-bold bg-emerald-500/10'
+                                      : darkMode
+                                      ? 'text-slate-500 hover:text-slate-200'
+                                      : 'text-slate-400 hover:text-slate-700'
+                                  }`}
+                                >
+                                  {part.key === 'grammar_list' ? 'Ngữ pháp (13 bài)' : `Part ${part.key.split('_p')[1]?.toUpperCase()}`}
+                                </button>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  {!sidebarCollapsed && item.key === 'Luyện đề' && isActive && (
+                    <div className={`mt-1 ml-3 pl-2 border-l-2 flex flex-col gap-0.5 ${darkMode ? 'border-emerald-500/30' : 'border-emerald-200'}`}>
+                      {EXAM_BOOKS.map((book) => (
+                        <button
+                          key={book.key}
+                          onClick={() => setExamBook(book.key)}
+                          className={`text-left w-full px-3 py-1.5 rounded-lg text-[11px] transition flex items-center gap-1.5 cursor-pointer ${
+                            examBook === book.key
+                              ? 'bg-emerald-500/15 text-emerald-500 font-bold'
+                              : darkMode
+                              ? 'text-slate-400 hover:bg-white/5'
+                              : 'text-slate-500 hover:bg-slate-50'
+                          }`}
+                        >
+                          <span>{book.icon}</span>
+                          <span>{book.label}</span>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+
+          {/* PHẦN ĐÁY SIDEBAR: THẺ MINI PROFILE & NÚT CHIẾN NHANH */}
+          {sidebarCollapsed ? (
+            <div className="flex flex-col items-center gap-2.5 pt-3 border-t border-slate-500/15">
+              <div
+                title={`${globalRankInfo.title} • ${globalRankInfo.xp} XP`}
+                className="w-10 h-10 rounded-2xl bg-gradient-to-br from-emerald-400 to-cyan-500 text-slate-950 font-black text-xs flex items-center justify-center shadow-sm"
+              >
+                {isMounted && currentUserId ? currentUserId.slice(0, 2).toUpperCase() : 'HV'}
               </div>
-            );
-          })}
+              <button
+                onClick={() => {
+                  if (randomMission?.action) randomMission.action();
+                  else pickRandomMission(false);
+                }}
+                title="Chiến ngay 1 bài ngẫu nhiên"
+                className="w-10 h-10 rounded-2xl bg-amber-500/20 border border-amber-400/30 text-amber-400 hover:bg-amber-500 hover:text-slate-950 flex items-center justify-center text-base transition cursor-pointer"
+              >
+                ⚡
+              </button>
+            </div>
+          ) : (
+            <div
+              className={`mt-3 p-3.5 rounded-2xl border transition-colors ${
+                darkMode
+                  ? 'bg-gradient-to-br from-white/5 to-emerald-500/10 border-white/10'
+                  : 'bg-gradient-to-br from-slate-50 to-emerald-50/70 border-slate-200/80'
+              }`}
+            >
+              <div className="flex items-center gap-2.5 mb-2.5">
+                <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-400 to-teal-600 text-slate-950 font-black text-xs flex items-center justify-center shrink-0 shadow-xs">
+                  {isMounted && currentUserId ? currentUserId.slice(0, 2).toUpperCase() : 'HV'}
+                </div>
+                <div className="min-w-0">
+                  <div className={`text-xs font-black truncate ${headingTextClass}`}>
+                    {isMounted && currentUserId ? currentUserId : 'Học viên'}
+                  </div>
+                  <div className="text-[10px] font-extrabold text-emerald-500 truncate">
+                    {globalRankInfo.badge} {globalRankInfo.title}
+                  </div>
+                </div>
+              </div>
+
+              {/* Thanh tiến độ thăng hạng mini */}
+              <div className="mb-3">
+                <div className="flex justify-between text-[10px] font-bold mb-1">
+                  <span className={subTextClass}>Cấp tiếp theo</span>
+                  <span className="text-emerald-500">{globalRankPct}%</span>
+                </div>
+                <div className={`w-full h-1.5 rounded-full overflow-hidden ${darkMode ? 'bg-white/10' : 'bg-slate-200'}`}>
+                  <div
+                    className="h-full bg-gradient-to-r from-emerald-400 to-cyan-400 rounded-full transition-all duration-700"
+                    style={{ width: `${Math.max(globalRankPct, 8)}%` }}
+                  />
+                </div>
+              </div>
+
+              <button
+                onClick={() => {
+                  if (randomMission?.action) randomMission.action();
+                  else {
+                    setActiveMenu('Tổng quan');
+                    pickRandomMission(true);
+                  }
+                }}
+                className="w-full py-2 px-3 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:brightness-110 text-slate-950 font-black text-[11px] shadow-sm transition active:scale-95 flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                <span>⚡</span>
+                <span>Luyện ngẫu nhiên</span>
+              </button>
+            </div>
+          )}
         </aside>
 
-        {/* MAIN CONTENT */}
-        <main className="flex-1 p-4 md:p-8 ml-0 md:ml-56 w-full overflow-x-hidden">
+        {/* MAIN CONTENT (TỰ ĐỘNG CO GIÃN THEO TRẠNG THÁI THU GỌN SIDEBAR) */}
+        <main
+          className={`flex-1 p-4 md:p-8 ml-0 transition-all duration-300 w-full overflow-x-hidden ${
+            sidebarCollapsed ? 'md:ml-[96px]' : 'md:ml-[264px]'
+          }`}
+        >
           <div className="max-w-5xl mx-auto">
             {/* BREADCRUMB */}
             <div className={`flex items-center flex-wrap gap-1.5 text-[11px] mb-4 font-bold ${subTextClass}`}>
