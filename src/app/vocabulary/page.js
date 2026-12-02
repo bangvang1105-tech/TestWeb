@@ -103,6 +103,26 @@ function generateMatchCardsForRound(fullPool, roundIndex, itemsPerRound = 10) {
   return shuffleArray(generatedCards);
 }
 
+// Tô sáng từ khóa tiếng Anh bên trong câu ví dụ
+function renderHighlightedExample(sentence, targetWord) {
+  if (!sentence || !targetWord) return sentence;
+  const escaped = targetWord.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const regex = new RegExp(`(${escaped}\\w*)`, 'gi');
+  const parts = sentence.split(regex);
+  return parts.map((part, i) =>
+    part.toLowerCase().startsWith(targetWord.toLowerCase()) ? (
+      <span
+        key={i}
+        className="font-black text-emerald-400 underline decoration-emerald-400/50 decoration-2 underline-offset-4 px-1 rounded bg-emerald-500/15"
+      >
+        {part}
+      </span>
+    ) : (
+      <span key={i}>{part}</span>
+    )
+  );
+}
+
 function VocabularyContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -118,12 +138,14 @@ function VocabularyContent() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
-  // States cho Vocab Studio (mode === 'learn')
+  // States cho Sân Khấu Tiêu Điểm (Spotlight Stage - mode === 'learn')
+  const [learnViewMode, setLearnViewMode] = useState('stage'); // 'stage' | 'list'
+  const [stageIndex, setStageIndex] = useState(0);
   const [searchTerm, setSearchTerm] = useState('');
   const [blurMeanings, setBlurMeanings] = useState(false);
+  const [stageRevealed, setStageRevealed] = useState(false);
   const [revealedIndices, setRevealedIndices] = useState({});
   const [masteredWords, setMasteredWords] = useState({});
-  const [filterMastered, setFilterMastered] = useState('all'); // 'all' | 'unmastered' | 'mastered'
   const [speakingId, setSpeakingId] = useState(null);
   const [isAutoPlaying, setIsAutoPlaying] = useState(false);
   const autoPlayAbortRef = useRef(false);
@@ -178,7 +200,6 @@ function VocabularyContent() {
     shuffledPoolRef.current = shuffledPool;
   }, [shuffledPool]);
 
-  // Đồng bộ theme Sáng/Đêm & danh sách từ đã thuộc
   useEffect(() => {
     if (typeof window !== 'undefined') {
       const savedTheme = localStorage.getItem('homeDarkMode');
@@ -197,7 +218,6 @@ function VocabularyContent() {
     }
   }, [topicId]);
 
-  // Dừng Auto-Play khi rời trang hoặc đổi mode
   useEffect(() => {
     return () => {
       autoPlayAbortRef.current = true;
@@ -218,6 +238,8 @@ function VocabularyContent() {
 
         setIsFlipped(false);
         setCurrentIndex(0);
+        setStageIndex(0);
+        setStageRevealed(false);
         setUserAnswer('');
         setListenChecked(false);
         setListenResult(null);
@@ -315,7 +337,40 @@ function VocabularyContent() {
     fetchAndParseExcelData();
   }, [topicId, mode, isResume, CURRENT_USER_ID]);
 
-  // LƯU TIẾN TRÌNH TẠM THỜI
+  // Phím tắt bàn phím cho Sân Khấu Tiêu Điểm (ArrowLeft, ArrowRight, Space, Enter)
+  useEffect(() => {
+    if (mode !== 'learn' || learnViewMode !== 'stage' || words.length === 0) return;
+
+    const handleKey = (e) => {
+      if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+
+      if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        setStageRevealed(false);
+        setStageIndex((prev) => (prev + 1 < words.length ? prev + 1 : 0));
+      } else if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        setStageRevealed(false);
+        setStageIndex((prev) => (prev - 1 >= 0 ? prev - 1 : words.length - 1));
+      } else if (e.code === 'Space') {
+        e.preventDefault();
+        const w = words[stageIndex];
+        if (w) playAudio(w.word, 'word', `stage_us`, null, 'en-US');
+      } else if (e.key === 'Enter') {
+        e.preventDefault();
+        const w = words[stageIndex];
+        if (w && !masteredWords[w.word]) {
+          toggleMasteredWord(w.word);
+        }
+        setStageRevealed(false);
+        setStageIndex((prev) => (prev + 1 < words.length ? prev + 1 : prev));
+      }
+    };
+
+    window.addEventListener('keydown', handleKey);
+    return () => window.removeEventListener('keydown', handleKey);
+  }, [mode, learnViewMode, words, stageIndex, masteredWords]);
+
   useEffect(() => {
     async function saveProgress() {
       if (!CURRENT_USER_ID || loading || words.length === 0) return;
@@ -349,7 +404,6 @@ function VocabularyContent() {
     saveProgress();
   }, [currentIndex, CURRENT_USER_ID, mode, topicId, loading, words.length, quizScore, typerScore, gameScore, matchRoundCompletion]);
 
-  // TIMER COUNTDOWN (Đua tốc độ phản xạ)
   useEffect(() => {
     if (mode !== 'typer' || isTyperFinished || loading || shuffledPool.length === 0) return;
     if (timeLeft === 0) {
@@ -360,7 +414,6 @@ function VocabularyContent() {
     return () => clearInterval(timer);
   }, [timeLeft, mode, isTyperFinished, loading, shuffledPool]);
 
-  // ARCADE PHYSICS (Vượt chướng ngại vật / Bắn từ)
   useEffect(() => {
     if (mode !== 'invaders' || isGameOver || loading || shuffledPool.length === 0) return;
     const speedFactor = 0.5 + gameScore * 0.05;
@@ -419,14 +472,14 @@ function VocabularyContent() {
     }
   };
 
-  const playAudio = (text, type = 'word', idKey = null, onEndCallback = null) => {
+  const playAudio = (text, type = 'word', idKey = null, onEndCallback = null, customAccent = null) => {
     if (typeof window === 'undefined' || !window.speechSynthesis) {
       if (onEndCallback) onEndCallback();
       return;
     }
     window.speechSynthesis.cancel();
     const utterance = new SpeechSynthesisUtterance(text);
-    utterance.lang = voiceAccent;
+    utterance.lang = customAccent || voiceAccent;
     utterance.rate = type === 'word' ? 0.9 : 0.88;
     if (idKey) setSpeakingId(idKey);
     utterance.onend = () => {
@@ -441,20 +494,15 @@ function VocabularyContent() {
   };
 
   const filteredWords = useMemo(() => {
-    return words.filter((w) => {
-      const q = searchTerm.trim().toLowerCase();
-      const matchQuery =
-        !q ||
+    const q = searchTerm.trim().toLowerCase();
+    if (!q) return words;
+    return words.filter(
+      (w) =>
         w.word?.toLowerCase().includes(q) ||
         w.meaning?.toLowerCase().includes(q) ||
-        w.example?.toLowerCase().includes(q);
-
-      const isMastered = !!masteredWords[w.word];
-      if (filterMastered === 'mastered') return matchQuery && isMastered;
-      if (filterMastered === 'unmastered') return matchQuery && !isMastered;
-      return matchQuery;
-    });
-  }, [words, searchTerm, masteredWords, filterMastered]);
+        w.example?.toLowerCase().includes(q)
+    );
+  }, [words, searchTerm]);
 
   const masteredCount = useMemo(() => words.filter((w) => !!masteredWords[w.word]).length, [words, masteredWords]);
   const masteredPct = words.length > 0 ? Math.round((masteredCount / words.length) * 100) : 0;
@@ -470,29 +518,29 @@ function VocabularyContent() {
       return;
     }
 
-    if (filteredWords.length === 0) return;
+    if (words.length === 0) return;
     autoPlayAbortRef.current = false;
     setIsAutoPlaying(true);
 
     const playStep = (index) => {
-      if (autoPlayAbortRef.current || index >= filteredWords.length) {
+      if (autoPlayAbortRef.current || index >= words.length) {
         setIsAutoPlaying(false);
         setSpeakingId(null);
         return;
       }
-      const item = filteredWords[index];
-      const el = document.getElementById(`vocab-card-${item.word}`);
-      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      setStageIndex(index);
+      setStageRevealed(false);
+      const item = words[index];
 
-      playAudio(item.word, 'word', `word_${item.word}`, () => {
+      playAudio(item.word, 'word', 'stage_us', () => {
         if (autoPlayAbortRef.current) return;
         setTimeout(() => {
           playStep(index + 1);
-        }, 650);
-      });
+        }, 850);
+      }, 'en-US');
     };
 
-    playStep(0);
+    playStep(stageIndex);
   };
 
   const toggleMasteredWord = (wordKey) => {
@@ -504,11 +552,6 @@ function VocabularyContent() {
       }
       return updated;
     });
-  };
-
-  const toggleRevealCard = (idx) => {
-    if (!blurMeanings) return;
-    setRevealedIndices((prev) => ({ ...prev, [idx]: !prev[idx] }));
   };
 
   const handleFinishSession = async (finalScore = null) => {
@@ -1329,7 +1372,11 @@ function VocabularyContent() {
     }
 
     case 'learn':
-    default:
+    default: {
+      const activeWord = words[stageIndex] || words[0];
+      const isCurrentMastered = activeWord ? !!masteredWords[activeWord.word] : false;
+      const isMeaningHidden = blurMeanings && !stageRevealed;
+
       return (
         <div className={`${roboto.className} min-h-screen flex flex-col relative overflow-x-hidden transition-colors duration-500 ${darkMode ? 'bg-[#060b14] text-slate-100' : 'bg-[#f4f7f9] text-slate-900'}`}>
           {/* LỚP NỀN LƯỚI TỌA ĐỘ & CỰC QUANG */}
@@ -1345,258 +1392,401 @@ function VocabularyContent() {
             <div className="absolute bottom-0 right-10 w-[440px] h-[440px] rounded-full blur-3xl bg-cyan-400/15" />
           </div>
 
-          {renderFloatingTopBar(`Vocab Studio • ${words.length} từ cốt lõi`)}
+          {renderFloatingTopBar(`Spotlight Studio • ${masteredCount}/${words.length} đã thuộc`)}
 
-          <main className="relative z-10 flex-1 max-w-5xl w-full mx-auto p-4 md:p-6 mt-2 flex flex-col gap-5">
-            {/* BẢNG ĐIỀU KHIỂN STUDIO */}
-            <div className={`rounded-3xl border p-5 shadow-lg ${surfaceCard}`}>
-              <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-                <div>
-                  <div className="inline-flex items-center gap-1.5 text-[10px] font-black uppercase tracking-wider text-emerald-500 bg-emerald-500/15 px-2.5 py-0.5 rounded-full mb-1.5">
-                    <span>{topic.icon} TOPIC {String(topicId).padStart(2, '0')} • {topic.subtitle}</span>
-                  </div>
-                  <h1 className={`text-xl md:text-2xl font-black tracking-tight ${headingText}`}>
-                    Danh Sách Từ Vựng Cốt Lõi — {topic.title}
-                  </h1>
-                  <p className={`text-xs mt-1 ${subText}`}>
-                    Nghe phát âm chuẩn từ & câu ví dụ, bật chế độ Che nghĩa để tự kiểm tra trí nhớ trước khi chơi Game.
-                  </p>
+          <main className="relative z-10 flex-1 max-w-5xl w-full mx-auto p-4 md:p-6 mt-1 flex flex-col gap-5">
+            {/* THANH CÔNG CỤ TRÊN CÙNG: TIẾN ĐỘ + CHE NGHĨA + AUTO-PLAY + CHUYỂN CHẾ ĐỘ XEM */}
+            <div className={`rounded-3xl border p-4 sm:p-5 shadow-lg flex flex-wrap items-center justify-between gap-4 ${surfaceCard}`}>
+              <div className="flex items-center gap-3 min-w-[210px]">
+                <div className="w-11 h-11 rounded-2xl bg-emerald-500/15 border border-emerald-400/30 flex items-center justify-center text-xl shrink-0">
+                  {topic.icon}
                 </div>
-
-                <div className="min-w-[210px]">
-                  <div className="flex justify-between text-xs font-extrabold mb-1.5">
-                    <span className={subText}>Đã đánh dấu thuộc</span>
+                <div className="flex-1">
+                  <div className="flex justify-between text-xs font-extrabold mb-1">
+                    <span className={subText}>Đã chinh phục</span>
                     <span className="text-emerald-500">
-                      {masteredCount}/{words.length} từ ({masteredPct}%)
+                      {masteredCount}/{words.length} ({masteredPct}%)
                     </span>
                   </div>
-                  <div className={`w-full h-2.5 rounded-full overflow-hidden ${darkMode ? 'bg-white/10' : 'bg-slate-200'}`}>
+                  <div className={`w-44 sm:w-52 h-2 rounded-full overflow-hidden ${darkMode ? 'bg-white/10' : 'bg-slate-200'}`}>
                     <div
-                      className="h-full bg-gradient-to-r from-emerald-400 to-cyan-400 rounded-full transition-all duration-700"
+                      className="h-full bg-gradient-to-r from-emerald-400 to-cyan-400 rounded-full transition-all duration-500"
                       style={{ width: `${Math.max(masteredPct, masteredCount > 0 ? 6 : 0)}%` }}
                     />
                   </div>
                 </div>
               </div>
 
-              <div className={`mt-5 pt-4 border-t flex flex-wrap items-center justify-between gap-3 ${darkMode ? 'border-white/10' : 'border-slate-100'}`}>
-                <div
-                  className={`flex items-center gap-2 px-3.5 py-2 rounded-xl border text-xs flex-1 min-w-[200px] max-w-xs ${
-                    darkMode ? 'bg-slate-950/70 border-white/10 text-white' : 'bg-slate-50 border-slate-200 text-slate-800'
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  onClick={() => {
+                    setBlurMeanings(!blurMeanings);
+                    setStageRevealed(false);
+                  }}
+                  className={`px-3 py-2 rounded-xl text-xs font-extrabold border transition flex items-center gap-1.5 cursor-pointer ${
+                    blurMeanings
+                      ? 'bg-amber-500/20 border-amber-400/50 text-amber-400'
+                      : darkMode
+                      ? 'bg-white/5 border-white/10 text-slate-300 hover:bg-white/10'
+                      : 'bg-slate-100 border-slate-200 text-slate-700 hover:bg-slate-200/70'
                   }`}
                 >
+                  <span>{blurMeanings ? '🙈' : '👁️'}</span>
+                  <span>{blurMeanings ? 'Đang che nghĩa' : 'Che nghĩa'}</span>
+                </button>
+
+                <button
+                  onClick={handleToggleAutoPlay}
+                  className={`px-3 py-2 rounded-xl text-xs font-extrabold border transition flex items-center gap-1.5 cursor-pointer ${
+                    isAutoPlaying
+                      ? 'bg-rose-500/20 border-rose-400/50 text-rose-400 animate-pulse'
+                      : 'bg-emerald-500/15 border-emerald-400/40 text-emerald-500 hover:bg-emerald-500 hover:text-slate-950'
+                  }`}
+                >
+                  <span>{isAutoPlaying ? '⏹️' : '▶️'}</span>
+                  <span>{isAutoPlaying ? 'Dừng phát' : 'Nghe tự động'}</span>
+                </button>
+
+                <div className={`flex p-1 rounded-xl border ${darkMode ? 'bg-slate-950/60 border-white/10' : 'bg-slate-100 border-slate-200'}`}>
+                  <button
+                    onClick={() => setLearnViewMode('stage')}
+                    className={`px-3 py-1 rounded-lg text-[11px] font-extrabold transition cursor-pointer ${
+                      learnViewMode === 'stage' ? 'bg-emerald-600 text-white' : subText
+                    }`}
+                  >
+                    🎯 Tiêu điểm
+                  </button>
+                  <button
+                    onClick={() => setLearnViewMode('list')}
+                    className={`px-3 py-1 rounded-lg text-[11px] font-extrabold transition cursor-pointer ${
+                      learnViewMode === 'list' ? 'bg-emerald-600 text-white' : subText
+                    }`}
+                  >
+                    📋 Danh sách
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            {learnViewMode === 'stage' && activeWord ? (
+              <>
+                {/* 1. SÂN KHẤU TIÊU ĐIỂM (SPOTLIGHT WORD STAGE) */}
+                <div
+                  className={`relative rounded-[2rem] border p-6 sm:p-10 shadow-2xl overflow-hidden transition-all duration-300 ${
+                    isCurrentMastered
+                      ? darkMode
+                        ? 'bg-gradient-to-br from-slate-900/95 via-slate-900/90 to-emerald-950/50 border-emerald-400/50'
+                        : 'bg-gradient-to-br from-white via-emerald-50/40 to-teal-50/60 border-emerald-400'
+                      : surfaceCard
+                  }`}
+                >
+                  {/* Watermark số thứ tự lớn */}
+                  <span
+                    className={`pointer-events-none absolute -right-4 -top-8 text-[9rem] font-black tracking-tighter select-none leading-none ${
+                      isCurrentMastered
+                        ? 'text-emerald-400/[0.08]'
+                        : darkMode
+                        ? 'text-white/[0.035]'
+                        : 'text-slate-900/[0.04]'
+                    }`}
+                  >
+                    {String(stageIndex + 1).padStart(2, '0')}
+                  </span>
+
+                  {/* Thanh đỉnh sân khấu */}
+                  <div className="relative z-10 flex flex-wrap items-center justify-between gap-2 mb-6">
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs font-black uppercase tracking-widest px-3 py-1 rounded-full bg-emerald-500/15 text-emerald-500 border border-emerald-400/30">
+                        Từ {stageIndex + 1} / {words.length}
+                      </span>
+                      {isCurrentMastered && (
+                        <span className="text-xs font-black px-3 py-1 rounded-full bg-amber-400/20 text-amber-400 border border-amber-400/40">
+                          ✓ Đã thuộc
+                        </span>
+                      )}
+                    </div>
+
+                    <span className={`hidden md:inline-block text-[11px] font-semibold ${subText}`}>
+                      Phím tắt: <kbd className="px-1.5 py-0.5 rounded bg-slate-500/20 font-mono">←</kbd>{' '}
+                      <kbd className="px-1.5 py-0.5 rounded bg-slate-500/20 font-mono">→</kbd> chuyển từ •{' '}
+                      <kbd className="px-1.5 py-0.5 rounded bg-slate-500/20 font-mono">Space</kbd> nghe •{' '}
+                      <kbd className="px-1.5 py-0.5 rounded bg-slate-500/20 font-mono">Enter</kbd> đã thuộc
+                    </span>
+                  </div>
+
+                  {/* Trung tâm Sân Khấu: Từ vựng + Phiên âm + Loa Anh/Mỹ */}
+                  <div className="relative z-10 flex flex-col items-center text-center my-2">
+                    <h1 className={`text-4xl sm:text-5xl md:text-6xl font-black tracking-tight ${headingText}`}>
+                      {activeWord.word}
+                    </h1>
+
+                    <div className="flex flex-wrap items-center justify-center gap-2.5 mt-4">
+                      {activeWord.ipa && (
+                        <span
+                          className={`text-sm sm:text-base font-mono font-bold px-4 py-1.5 rounded-2xl border ${
+                            darkMode
+                              ? 'bg-white/5 border-white/10 text-cyan-300'
+                              : 'bg-slate-100 border-slate-200 text-slate-600'
+                          }`}
+                        >
+                          {activeWord.ipa}
+                        </span>
+                      )}
+
+                      <button
+                        onClick={() => playAudio(activeWord.word, 'word', 'stage_us', null, 'en-US')}
+                        className={`px-3.5 py-1.5 rounded-2xl text-xs font-black border transition flex items-center gap-1.5 cursor-pointer ${
+                          speakingId === 'stage_us'
+                            ? 'bg-emerald-500 text-slate-950 border-emerald-400 scale-105'
+                            : darkMode
+                            ? 'bg-emerald-500/15 border-emerald-400/30 text-emerald-400 hover:bg-emerald-500 hover:text-slate-950'
+                            : 'bg-emerald-50 border-emerald-200 text-emerald-700 hover:bg-emerald-600 hover:text-white'
+                        }`}
+                      >
+                        <span>🇺🇸</span>
+                        <span>US</span>
+                      </button>
+
+                      <button
+                        onClick={() => playAudio(activeWord.word, 'word', 'stage_uk', null, 'en-GB')}
+                        className={`px-3.5 py-1.5 rounded-2xl text-xs font-black border transition flex items-center gap-1.5 cursor-pointer ${
+                          speakingId === 'stage_uk'
+                            ? 'bg-sky-400 text-slate-950 border-sky-300 scale-105'
+                            : darkMode
+                            ? 'bg-sky-500/15 border-sky-400/30 text-sky-400 hover:bg-sky-400 hover:text-slate-950'
+                            : 'bg-sky-50 border-sky-200 text-sky-700 hover:bg-sky-600 hover:text-white'
+                        }`}
+                      >
+                        <span>🇬🇧</span>
+                        <span>UK</span>
+                      </button>
+                    </div>
+
+                    {/* Nghĩa tiếng Việt (Hỗ trợ che mờ tự ôn) */}
+                    <div
+                      onClick={() => blurMeanings && setStageRevealed(!stageRevealed)}
+                      className={`mt-6 px-6 py-3.5 rounded-2xl border max-w-xl w-full transition ${
+                        blurMeanings ? 'cursor-pointer' : ''
+                      } ${
+                        darkMode
+                          ? 'bg-white/5 border-white/10'
+                          : 'bg-slate-50 border-slate-200/80'
+                      }`}
+                    >
+                      <span className="text-[10px] font-black uppercase tracking-widest text-emerald-500 block mb-1">
+                        Nghĩa tiếng Việt
+                      </span>
+                      <p
+                        className={`text-xl sm:text-2xl font-black text-emerald-400 transition-all duration-200 ${
+                          isMeaningHidden ? 'blur-md select-none opacity-50' : ''
+                        }`}
+                      >
+                        {activeWord.meaning}
+                      </p>
+                      {isMeaningHidden && (
+                        <span className="text-[11px] font-bold text-amber-400 mt-1 block">
+                          (Bấm vào khung này để mở nghĩa)
+                        </span>
+                      )}
+                    </div>
+
+                    {/* Khung Câu Ví Dụ Tô Sáng Từ Khóa + Nút Nghe Cả Câu */}
+                    {activeWord.example && (
+                      <div
+                        className={`mt-4 p-4 sm:p-5 rounded-2xl border max-w-2xl w-full flex flex-col sm:flex-row items-center justify-between gap-3 text-left ${
+                          darkMode
+                            ? 'bg-slate-950/75 border-white/10 text-slate-200'
+                            : 'bg-white border-slate-200 text-slate-700'
+                        }`}
+                      >
+                        <p className="text-xs sm:text-sm italic leading-relaxed">
+                          &ldquo;{renderHighlightedExample(activeWord.example, activeWord.word)}&rdquo;
+                        </p>
+                        <button
+                          onClick={() => playAudio(activeWord.example, 'example', 'stage_ex', null, 'en-US')}
+                          className={`shrink-0 px-3.5 py-2 rounded-xl text-xs font-extrabold border transition cursor-pointer ${
+                            speakingId === 'stage_ex'
+                              ? 'bg-cyan-400 text-slate-950 border-cyan-300'
+                              : darkMode
+                              ? 'bg-white/5 border-white/15 text-cyan-300 hover:bg-white/15'
+                              : 'bg-slate-100 border-slate-200 text-slate-700 hover:bg-slate-200'
+                          }`}
+                        >
+                          💬 Nghe câu ví dụ
+                        </button>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Thanh điều hướng 3 nút lớn dưới Sân Khấu */}
+                  <div className={`relative z-10 mt-8 pt-5 border-t flex flex-wrap items-center justify-between gap-3 ${darkMode ? 'border-white/10' : 'border-slate-100'}`}>
+                    <button
+                      onClick={() => {
+                        setStageRevealed(false);
+                        setStageIndex((prev) => (prev - 1 >= 0 ? prev - 1 : words.length - 1));
+                      }}
+                      className={`px-5 py-3.5 rounded-2xl font-extrabold text-xs border transition cursor-pointer ${
+                        darkMode
+                          ? 'bg-white/5 border-white/10 text-slate-200 hover:bg-white/15'
+                          : 'bg-slate-100 border-slate-200 text-slate-700 hover:bg-slate-200'
+                      }`}
+                    >
+                      ← Từ trước
+                    </button>
+
+                    <button
+                      onClick={() => {
+                        if (!isCurrentMastered) toggleMasteredWord(activeWord.word);
+                        setStageRevealed(false);
+                        if (stageIndex + 1 < words.length) {
+                          setStageIndex(stageIndex + 1);
+                        }
+                      }}
+                      className={`flex-1 max-w-xs py-3.5 px-5 rounded-2xl font-black text-xs sm:text-sm shadow-lg transition active:scale-95 cursor-pointer ${
+                        isCurrentMastered
+                          ? 'bg-emerald-500/20 border border-emerald-400/40 text-emerald-400 hover:bg-emerald-500 hover:text-slate-950'
+                          : 'bg-gradient-to-r from-emerald-500 to-teal-500 text-slate-950 hover:brightness-110 shadow-emerald-500/25'
+                      }`}
+                    >
+                      {isCurrentMastered
+                        ? stageIndex + 1 < words.length
+                          ? '✓ Đã thuộc • Qua từ tiếp →'
+                          : '✓ Đã thuộc từ cuối cùng'
+                        : '✓ Đánh dấu Đã thuộc & Tiếp tục'}
+                    </button>
+
+                    <button
+                      onClick={() => {
+                        setStageRevealed(false);
+                        setStageIndex((prev) => (prev + 1 < words.length ? prev + 1 : 0));
+                      }}
+                      className={`px-5 py-3.5 rounded-2xl font-extrabold text-xs border transition cursor-pointer ${
+                        darkMode
+                          ? 'bg-white/5 border-white/10 text-slate-200 hover:bg-white/15'
+                          : 'bg-slate-100 border-slate-200 text-slate-700 hover:bg-slate-200'
+                      }`}
+                    >
+                      Từ sau →
+                    </button>
+                  </div>
+                </div>
+
+                {/* 2. DẢI BĂNG CHUYỀN TỪ VỰNG (DECK CAROUSEL NAVIGATOR) */}
+                <div className={`rounded-3xl border p-4 sm:p-5 shadow-md ${surfaceCard}`}>
+                  <div className="flex items-center justify-between mb-3">
+                    <span className={`text-xs font-black uppercase tracking-wider ${headingText}`}>
+                      🧭 Dải Từ Vựng Trong Chủ Đề (Bấm để nhảy nhanh)
+                    </span>
+                    <span className={`text-[11px] font-bold ${subText}`}>
+                      Màu xanh = Đã thuộc
+                    </span>
+                  </div>
+
+                  <div className="flex flex-wrap gap-2 max-h-44 overflow-y-auto pr-1">
+                    {words.map((w, idx) => {
+                      const done = !!masteredWords[w.word];
+                      const current = idx === stageIndex;
+                      return (
+                        <button
+                          key={`${w.word}_${idx}`}
+                          onClick={() => {
+                            setStageIndex(idx);
+                            setStageRevealed(false);
+                          }}
+                          className={`px-3 py-1.5 rounded-xl text-xs font-extrabold border transition flex items-center gap-1.5 cursor-pointer ${
+                            current
+                              ? 'bg-emerald-500 text-slate-950 border-emerald-400 scale-105 shadow-md'
+                              : done
+                              ? 'bg-emerald-500/15 text-emerald-400 border-emerald-400/30 hover:bg-emerald-500/25'
+                              : darkMode
+                              ? 'bg-white/5 border-white/10 text-slate-300 hover:bg-white/15'
+                              : 'bg-slate-100 border-slate-200 text-slate-600 hover:bg-slate-200'
+                          }`}
+                        >
+                          <span className="opacity-60 font-mono text-[10px]">{idx + 1}.</span>
+                          <span>{w.word}</span>
+                          {done && !current && <span className="text-[10px]">✓</span>}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </>
+            ) : (
+              /* CHẾ ĐỘ XEM DANH SÁCH TRA CỨU NHANH */
+              <div className="flex flex-col gap-4">
+                <div className={`rounded-2xl border p-3.5 flex items-center gap-2 ${surfaceCard}`}>
                   <span>🔍</span>
                   <input
                     type="text"
                     value={searchTerm}
                     onChange={(e) => setSearchTerm(e.target.value)}
-                    placeholder="Lọc từ tiếng Anh hoặc nghĩa Việt..."
-                    className="w-full bg-transparent outline-none font-medium"
+                    placeholder="Tìm nhanh từ vựng hoặc nghĩa tiếng Việt..."
+                    className="w-full bg-transparent outline-none text-xs sm:text-sm font-medium"
                   />
-                  {searchTerm && (
-                    <button onClick={() => setSearchTerm('')} className="text-slate-400 hover:text-emerald-500 font-bold">
-                      ✕
-                    </button>
-                  )}
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2">
-                  <button
-                    onClick={() => {
-                      setBlurMeanings(!blurMeanings);
-                      setRevealedIndices({});
-                    }}
-                    className={`px-3.5 py-2 rounded-xl text-xs font-extrabold border transition flex items-center gap-1.5 cursor-pointer ${
-                      blurMeanings
-                        ? 'bg-amber-500/20 border-amber-400/50 text-amber-400'
-                        : darkMode
-                        ? 'bg-white/5 border-white/10 text-slate-300 hover:bg-white/10'
-                        : 'bg-slate-100 border-slate-200 text-slate-700 hover:bg-slate-200/70'
-                    }`}
-                  >
-                    <span>{blurMeanings ? '🙈' : '👁️'}</span>
-                    <span>{blurMeanings ? 'Đang che nghĩa' : 'Che nghĩa tự ôn'}</span>
-                  </button>
-
-                  <button
-                    onClick={handleToggleAutoPlay}
-                    className={`px-3.5 py-2 rounded-xl text-xs font-extrabold border transition flex items-center gap-1.5 cursor-pointer ${
-                      isAutoPlaying
-                        ? 'bg-rose-500/20 border-rose-400/50 text-rose-400 animate-pulse'
-                        : 'bg-emerald-500/15 border-emerald-400/40 text-emerald-500 hover:bg-emerald-500 hover:text-slate-950'
-                    }`}
-                  >
-                    <span>{isAutoPlaying ? '⏹️' : '▶️'}</span>
-                    <span>{isAutoPlaying ? 'Dừng đọc' : 'Nghe toàn bộ'}</span>
-                  </button>
-
-                  <div className={`flex p-1 rounded-xl border ${darkMode ? 'bg-slate-950/60 border-white/10' : 'bg-slate-100 border-slate-200'}`}>
-                    {[
-                      { key: 'all', label: 'Tất cả' },
-                      { key: 'unmastered', label: 'Chưa thuộc' },
-                      { key: 'mastered', label: 'Đã thuộc' },
-                    ].map((f) => (
-                      <button
-                        key={f.key}
-                        onClick={() => setFilterMastered(f.key)}
-                        className={`px-2.5 py-1 rounded-lg text-[11px] font-extrabold transition cursor-pointer ${
-                          filterMastered === f.key ? 'bg-emerald-600 text-white' : subText
-                        }`}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                  {filteredWords.map((item, idx) => {
+                    const done = !!masteredWords[item.word];
+                    return (
+                      <div
+                        key={`${item.word}_${idx}`}
+                        onClick={() => {
+                          const realIdx = words.findIndex((w) => w.word === item.word);
+                          if (realIdx >= 0) setStageIndex(realIdx);
+                          setLearnViewMode('stage');
+                        }}
+                        className={`p-4 rounded-2xl border flex items-center justify-between gap-3 cursor-pointer transition hover:border-emerald-400 ${surfaceCard}`}
                       >
-                        {f.label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* LƯỚI THẺ TỪ VỰNG 3D */}
-            {filteredWords.length === 0 ? (
-              <div className={`rounded-3xl border p-10 text-center ${surfaceCard}`}>
-                <p className={`text-sm font-bold ${subText}`}>Không tìm thấy từ vựng nào phù hợp với bộ lọc hiện tại.</p>
-              </div>
-            ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {filteredWords.map((item, idx) => {
-                  const isMastered = !!masteredWords[item.word];
-                  const isWordSpeaking = speakingId === `word_${item.word}`;
-                  const isExSpeaking = speakingId === `ex_${item.word}`;
-                  const isBlurred = blurMeanings && !revealedIndices[idx];
-                  const numLabel = String(idx + 1).padStart(2, '0');
-
-                  return (
-                    <div
-                      key={`${item.word}_${idx}`}
-                      id={`vocab-card-${item.word}`}
-                      onClick={() => toggleRevealCard(idx)}
-                      className={`relative rounded-3xl border p-5 overflow-hidden transition-all duration-300 flex flex-col justify-between gap-3.5 group ${
-                        blurMeanings ? 'cursor-pointer' : ''
-                      } ${
-                        isWordSpeaking || isExSpeaking
-                          ? 'border-emerald-400 ring-2 ring-emerald-400/30 scale-[1.01]'
-                          : isMastered
-                          ? darkMode
-                            ? 'bg-gradient-to-br from-slate-900/90 to-emerald-950/40 border-emerald-400/45'
-                            : 'bg-gradient-to-br from-white to-emerald-50/60 border-emerald-400/70'
-                          : darkMode
-                          ? 'bg-slate-900/75 border-white/10 hover:border-emerald-400/50 backdrop-blur-xl'
-                          : 'bg-white/95 border-slate-200/90 hover:border-emerald-400 shadow-sm'
-                      }`}
-                    >
-                      <span
-                        className={`pointer-events-none absolute -right-2 -top-4 text-7xl font-black tracking-tighter select-none ${
-                          isMastered ? 'text-emerald-400/[0.08]' : darkMode ? 'text-white/[0.035]' : 'text-slate-900/[0.04]'
-                        }`}
-                      >
-                        {numLabel}
-                      </span>
-
-                      <div className="relative z-10 flex items-start justify-between gap-3">
-                        <div>
-                          <div className="flex flex-wrap items-center gap-2">
-                            <h3 className={`text-lg sm:text-xl font-black tracking-tight ${headingText}`}>{item.word}</h3>
-                            {item.ipa && (
-                              <span
-                                className={`text-xs font-mono font-semibold px-2.5 py-0.5 rounded-lg border ${
-                                  darkMode ? 'bg-white/5 border-white/10 text-cyan-300' : 'bg-slate-100 border-slate-200 text-slate-600'
-                                }`}
-                              >
-                                {item.ipa}
-                              </span>
-                            )}
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-2">
+                            <span className="text-xs font-mono text-emerald-500 font-bold">#{idx + 1}</span>
+                            <span className={`font-black text-base truncate ${headingText}`}>{item.word}</span>
+                            <span className="text-xs font-mono text-cyan-400">{item.ipa}</span>
                           </div>
-
-                          <div className="mt-2">
-                            <p
-                              className={`text-sm font-extrabold transition-all duration-200 ${
-                                isBlurred
-                                  ? 'blur-sm select-none opacity-60 bg-slate-500/20 rounded-lg px-2 py-0.5 inline-block'
-                                  : 'text-emerald-500'
-                              }`}
-                            >
-                              {item.meaning}
-                            </p>
-                            {isBlurred && <span className="ml-2 text-[10px] font-bold text-amber-400">(Bấm thẻ để hiện nghĩa)</span>}
-                          </div>
+                          <p className="text-xs font-bold text-emerald-500 mt-0.5 truncate">{item.meaning}</p>
                         </div>
 
                         <div className="flex items-center gap-2 shrink-0" onClick={(e) => e.stopPropagation()}>
                           <button
-                            onClick={() => playAudio(item.word, 'word', `word_${item.word}`)}
-                            title="Nghe phát âm từ vựng"
-                            className={`w-10 h-10 rounded-2xl flex items-center justify-center text-base border transition cursor-pointer ${
-                              isWordSpeaking
-                                ? 'bg-emerald-500 text-slate-950 border-emerald-400 scale-110'
-                                : darkMode
-                                ? 'bg-emerald-500/15 border-emerald-400/30 text-emerald-400 hover:bg-emerald-500 hover:text-slate-950'
-                                : 'bg-emerald-50 border-emerald-200 text-emerald-600 hover:bg-emerald-600 hover:text-white'
-                            }`}
+                            onClick={() => playAudio(item.word, 'word')}
+                            className="w-9 h-9 rounded-xl bg-emerald-500/15 text-emerald-400 flex items-center justify-center cursor-pointer"
                           >
                             🔊
                           </button>
-
                           <button
                             onClick={() => toggleMasteredWord(item.word)}
-                            title={isMastered ? 'Bỏ đánh dấu đã thuộc' : 'Đánh dấu đã thuộc từ này'}
-                            className={`px-2.5 h-10 rounded-2xl text-xs font-black border transition flex items-center gap-1 cursor-pointer ${
-                              isMastered
-                                ? 'bg-emerald-500 text-slate-950 border-emerald-400 shadow-xs'
+                            className={`px-2.5 h-9 rounded-xl text-xs font-black border cursor-pointer ${
+                              done
+                                ? 'bg-emerald-500 text-slate-950 border-emerald-400'
                                 : darkMode
-                                ? 'bg-white/5 border-white/10 text-slate-400 hover:text-white hover:bg-white/10'
-                                : 'bg-slate-100 border-slate-200 text-slate-500 hover:bg-slate-200'
+                                ? 'bg-white/5 border-white/10 text-slate-400'
+                                : 'bg-slate-100 border-slate-200 text-slate-500'
                             }`}
                           >
-                            <span>✓</span>
-                            <span className="hidden sm:inline">{isMastered ? 'Thuộc' : 'Lưu'}</span>
+                            ✓
                           </button>
                         </div>
                       </div>
-
-                      {item.example && (
-                        <div
-                          onClick={(e) => e.stopPropagation()}
-                          className={`relative z-10 p-3 rounded-2xl border flex items-center justify-between gap-3 ${
-                            darkMode ? 'bg-slate-950/65 border-white/10 text-slate-300' : 'bg-slate-50/90 border-slate-200/80 text-slate-600'
-                          }`}
-                        >
-                          <p className="text-xs italic leading-relaxed">&ldquo;{item.example}&rdquo;</p>
-                          <button
-                            onClick={() => playAudio(item.example, 'example', `ex_${item.word}`)}
-                            title="Nghe đọc cả câu ví dụ"
-                            className={`shrink-0 px-2.5 py-1.5 rounded-xl text-[11px] font-extrabold border transition cursor-pointer ${
-                              isExSpeaking
-                                ? 'bg-cyan-400 text-slate-950 border-cyan-300'
-                                : darkMode
-                                ? 'bg-white/5 border-white/10 text-cyan-300 hover:bg-white/15'
-                                : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-100'
-                            }`}
-                          >
-                            💬 Nghe câu
-                          </button>
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
+                    );
+                  })}
+                </div>
               </div>
             )}
 
-            {/* THANH HOÀN THÀNH BÀI HỌC TỪ VỰNG */}
-            <div className={`rounded-3xl border p-5 md:p-6 flex flex-col sm:flex-row items-center justify-between gap-4 shadow-md mb-8 ${surfaceCard}`}>
+            {/* THANH HOÀN THÀNH & CHUYỂN SANG LUYỆN GAME */}
+            <div className={`rounded-3xl border p-5 flex flex-col sm:flex-row items-center justify-between gap-4 shadow-md mb-8 ${surfaceCard}`}>
               <div className="text-center sm:text-left">
-                <span className="inline-block text-[10px] font-black uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-500 mb-1">
-                  🎯 Hoàn tất bước 1
-                </span>
-                <h3 className={`text-base sm:text-lg font-black ${headingText}`}>
-                  Đã nắm vững bộ từ vựng {topic.title}?
+                <h3 className={`text-base font-black ${headingText}`}>
+                  Sẵn sàng thử thách trí nhớ với {topic.title}?
                 </h3>
                 <p className={`text-xs mt-0.5 ${subText}`}>
-                  Xác nhận hoàn thành để nhận <strong className="text-amber-500">+50 XP</strong> hoặc chuyển thẳng sang luyện Flashcards!
+                  Lưu tiến độ hoàn thành (+50 XP) hoặc chuyển thẳng sang luyện Flashcards & Trắc nghiệm!
                 </p>
               </div>
 
-              <div className="flex flex-wrap gap-2.5 w-full sm:w-auto justify-center">
+              <div className="flex flex-wrap gap-2.5 justify-center">
                 <button
                   onClick={() => handleSwitchMode('flashcard')}
                   className={`px-4 py-3 rounded-xl font-extrabold text-xs border transition cursor-pointer ${
@@ -1617,6 +1807,7 @@ function VocabularyContent() {
           {renderCompletePopup()}
         </div>
       );
+    }
   }
 }
 
