@@ -1,23 +1,23 @@
-import { Roboto } from "next/font/google";
-import "./globals.css";
+import './globals.css';
+import { Roboto } from 'next/font/google';
+import LaserCursorOverlay from '@/components/LaserCursorOverlay';
 
-// Cấu hình font Roboto hỗ trợ đầy đủ Tiếng Việt và các trọng số độ đậm
 const roboto = Roboto({
-  weight: ['100', '300', '400', '500', '700', '900'],
+  weight: ['400', '500', '700', '900'],
   subsets: ['vietnamese'],
   display: 'swap',
 });
 
 export const metadata = {
-  title: "TOEIC Thầy Băng",
-  description: "Hệ thống luyện thi TOEIC trực tuyến",
+  title: 'TOEIC Thầy Băng — Arena 990',
+  description: 'Hệ thống luyện thi TOEIC tương tác',
 };
 
 export default function RootLayout({ children }) {
   return (
-    <html lang="vi" className="h-full">
-      {/* Ép bộ class của font Roboto lên toàn cục thẻ body */}
-      <body className={`${roboto.className} min-h-full flex flex-col bg-gray-50 text-gray-900 antialiased`}>
+    <html lang="vi">
+      <body className={roboto.className}>
+        <LaserCursorOverlay />
         {children}
       </body>
     </html>

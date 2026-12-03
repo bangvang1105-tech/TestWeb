@@ -366,8 +366,8 @@ const EXERCISE_PARTS = {
       icon: '⚡',
       format: 'Đấu trường Sinh tồn • Luyện từng chủ điểm',
       glowRgb: '167, 139, 250',
-    }
-  ]
+    },
+  ],
 };
 
 const EXAM_BOOKS = [
@@ -951,14 +951,6 @@ export default function HomePage() {
   const [darkMode, setDarkMode] = useState(false);
   const [mousePos, setMousePos] = useState({ x: 500, y: 300, normX: 0, normY: 0 });
 
-  const laserCanvasRef = useRef(null);
-  const trailPointsRef = useRef([]);
-  const ripplesRef = useRef([]);
-  const sparksRef = useRef([]);
-  const pointerRef = useRef({ x: -1000, y: -1000 });
-  const themeRgbRef = useRef('56, 189, 248');
-  const darkModeRef = useRef(false);
-
   const [randomMission, setRandomMission] = useState(null);
   const [isSpinningMission, setIsSpinningMission] = useState(false);
 
@@ -966,14 +958,6 @@ export default function HomePage() {
   const [isMounted, setIsMounted] = useState(false);
 
   const ambientTheme = BAND_AMBIENT_THEMES[targetBand] || BAND_AMBIENT_THEMES['750+'];
-
-  useEffect(() => {
-    themeRgbRef.current = ambientTheme.rgb;
-  }, [ambientTheme]);
-
-  useEffect(() => {
-    darkModeRef.current = darkMode;
-  }, [darkMode]);
 
   useEffect(() => {
     setIsMounted(true);
@@ -1012,154 +996,6 @@ export default function HomePage() {
     return () => {
       window.removeEventListener('keydown', handleKeyDown);
       document.removeEventListener('mousedown', handleClickOutside);
-    };
-  }, []);
-
-  // ENGINE CANVAS: DẢI LASER ĐUỔI CHUỘT + SÓNG XUNG KÍCH CLICK + HẠT NĂNG LƯỢNG NỀN
-  useEffect(() => {
-    const canvas = laserCanvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext('2d');
-    let animId;
-    let width = 0;
-    let height = 0;
-    let ambientParticles = [];
-
-    const initParticles = () => {
-      const count = Math.min(45, Math.floor((width * height) / 28000));
-      ambientParticles = Array.from({ length: Math.max(18, count) }, () => ({
-        x: Math.random() * width,
-        y: Math.random() * height,
-        vx: (Math.random() - 0.5) * 0.45,
-        vy: (Math.random() - 0.5) * 0.45,
-        size: Math.random() * 2 + 1,
-      }));
-    };
-
-    const handleResize = () => {
-      if (!canvas) return;
-      const dpr = window.devicePixelRatio || 1;
-      width = window.innerWidth;
-      height = window.innerHeight;
-      canvas.width = width * dpr;
-      canvas.height = height * dpr;
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      initParticles();
-    };
-
-    handleResize();
-    window.addEventListener('resize', handleResize);
-
-    const renderLoop = () => {
-      ctx.clearRect(0, 0, width, height);
-      const rgb = themeRgbRef.current;
-      const isDark = darkModeRef.current;
-      const now = performance.now();
-
-      const px = pointerRef.current.x;
-      const py = pointerRef.current.y;
-
-      for (let i = 0; i < ambientParticles.length; i++) {
-        const p = ambientParticles[i];
-        p.x += p.vx;
-        p.y += p.vy;
-
-        if (p.x < 0) p.x = width;
-        if (p.x > width) p.x = 0;
-        if (p.y < 0) p.y = height;
-        if (p.y > height) p.y = 0;
-
-        const dx = p.x - px;
-        const dy = p.y - py;
-        const dist = Math.sqrt(dx * dx + dy * dy);
-        let boost = 0;
-
-        if (dist < 130 && dist > 0) {
-          boost = 1 - dist / 130;
-          p.x += (dx / dist) * boost * 1.4;
-          p.y += (dy / dist) * boost * 1.4;
-        }
-
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, p.size + boost * 1.8, 0, Math.PI * 2);
-        const baseAlpha = isDark ? 0.25 : 0.18;
-        ctx.fillStyle = `rgba(${rgb}, ${baseAlpha + boost * 0.55})`;
-        ctx.fill();
-      }
-
-      trailPointsRef.current = trailPointsRef.current.filter((pt) => now - pt.time < 320);
-      const pts = trailPointsRef.current;
-
-      if (pts.length > 1) {
-        for (let i = 1; i < pts.length; i++) {
-          const p1 = pts[i - 1];
-          const p2 = pts[i];
-          const ageRatio = 1 - (now - p2.time) / 320;
-          if (ageRatio <= 0) continue;
-
-          ctx.beginPath();
-          ctx.moveTo(p1.x, p1.y);
-          ctx.lineTo(p2.x, p2.y);
-          ctx.strokeStyle = `rgba(${rgb}, ${ageRatio * (isDark ? 0.45 : 0.35)})`;
-          ctx.lineWidth = ageRatio * 10;
-          ctx.lineCap = 'round';
-          ctx.stroke();
-
-          ctx.beginPath();
-          ctx.moveTo(p1.x, p1.y);
-          ctx.lineTo(p2.x, p2.y);
-          ctx.strokeStyle = isDark
-            ? `rgba(255, 255, 255, ${ageRatio * 0.85})`
-            : `rgba(${rgb}, ${ageRatio * 0.9})`;
-          ctx.lineWidth = ageRatio * 2.6;
-          ctx.lineCap = 'round';
-          ctx.stroke();
-        }
-
-        const head = pts[pts.length - 1];
-        const glowGrad = ctx.createRadialGradient(head.x, head.y, 0, head.x, head.y, 18);
-        glowGrad.addColorStop(0, `rgba(${rgb}, 0.8)`);
-        glowGrad.addColorStop(1, `rgba(${rgb}, 0)`);
-        ctx.fillStyle = glowGrad;
-        ctx.beginPath();
-        ctx.arc(head.x, head.y, 18, 0, Math.PI * 2);
-        ctx.fill();
-      }
-
-      ripplesRef.current = ripplesRef.current.filter((r) => now - r.start < 650);
-      ripplesRef.current.forEach((r) => {
-        const progress = (now - r.start) / 650;
-        const radius = 8 + progress * 75;
-        const alpha = (1 - progress) * (isDark ? 0.65 : 0.45);
-
-        ctx.beginPath();
-        ctx.arc(r.x, r.y, radius, 0, Math.PI * 2);
-        ctx.strokeStyle = `rgba(${rgb}, ${alpha})`;
-        ctx.lineWidth = (1 - progress) * 3;
-        ctx.stroke();
-      });
-
-      sparksRef.current = sparksRef.current.filter((s) => now - s.start < 450);
-      sparksRef.current.forEach((s) => {
-        const progress = (now - s.start) / 450;
-        s.x += s.vx;
-        s.y += s.vy;
-        const alpha = 1 - progress;
-
-        ctx.beginPath();
-        ctx.arc(s.x, s.y, (1 - progress) * 2.5, 0, Math.PI * 2);
-        ctx.fillStyle = `rgba(${rgb}, ${alpha})`;
-        ctx.fill();
-      });
-
-      animId = requestAnimationFrame(renderLoop);
-    };
-
-    renderLoop();
-
-    return () => {
-      cancelAnimationFrame(animId);
-      window.removeEventListener('resize', handleResize);
     };
   }, []);
 
@@ -1203,11 +1039,15 @@ export default function HomePage() {
         }
         setUserStreak(currentStreak);
 
-        await setDoc(userRef, {
-          streak: currentStreak,
-          lastActiveDate: todayStr,
-          completedCount: completedCounter
-        }, { merge: true });
+        await setDoc(
+          userRef,
+          {
+            streak: currentStreak,
+            lastActiveDate: todayStr,
+            completedCount: completedCounter,
+          },
+          { merge: true }
+        );
 
         const usersQuery = query(collection(db, 'users'), orderBy('completedCount', 'desc'), limit(5));
         const usersSnapshot = await getDocs(usersQuery);
@@ -1218,7 +1058,6 @@ export default function HomePage() {
           ranks.push({ rank: index++, name: uSnap.id, count: uData.completedCount || 0 });
         });
         setLeaderboardData(ranks);
-
       } catch (err) {
         console.error(err);
       } finally {
@@ -1262,32 +1101,7 @@ export default function HomePage() {
     const normX = (clientX / window.innerWidth - 0.5) * 2;
     const normY = (clientY / window.innerHeight - 0.5) * 2;
     setMousePos({ x: clientX, y: clientY, normX, normY });
-
-    pointerRef.current = { x: clientX, y: clientY };
-    trailPointsRef.current.push({ x: clientX, y: clientY, time: performance.now() });
-    if (trailPointsRef.current.length > 28) {
-      trailPointsRef.current.shift();
-    }
   };
-
-  const handleGlobalClick = (e) => {
-    const { clientX, clientY } = e;
-    const now = performance.now();
-    ripplesRef.current.push({ x: clientX, y: clientY, start: now });
-
-    for (let i = 0; i < 8; i++) {
-      const angle = (Math.PI * 2 * i) / 8 + Math.random() * 0.4;
-      const speed = 1.8 + Math.random() * 2.5;
-      sparksRef.current.push({
-        x: clientX,
-        y: clientY,
-        vx: Math.cos(angle) * speed,
-        vy: Math.sin(angle) * speed,
-        start: now,
-      });
-    }
-  };
-
   const handleLogout = () => {
     if (typeof window !== 'undefined') localStorage.removeItem('userId');
     router.push('/');
@@ -1520,24 +1334,24 @@ export default function HomePage() {
   const formatReadableTitle = (key) => {
     if (key.startsWith('vocab_')) {
       const [, mode, id] = key.split('_');
-      const topic = VOCAB_TOPICS.find(t => String(t.id) === id);
-      const modeObj = VOCAB_SUBMENU.find(m => m.key === mode);
+      const topic = VOCAB_TOPICS.find((t) => String(t.id) === id);
+      const modeObj = VOCAB_SUBMENU.find((m) => m.key === mode);
       return `Từ vựng (${modeObj?.label || mode}) - Chủ đề ${id}: ${topic?.title || ''}`;
     }
     if (key.startsWith('grammar_')) {
       const [, mode, id] = key.split('_');
-      const topic = GRAMMAR_TOPICS.find(t => String(t.id) === id);
+      const topic = GRAMMAR_TOPICS.find((t) => String(t.id) === id);
       return `Ngữ pháp (${mode === 'video' ? 'Video' : 'Slide'}) - Bài ${id}: ${topic?.title || ''}`;
     }
     if (key.startsWith('exercise_')) {
       const partKey = key.replace('exercise_', '');
       if (partKey.startsWith('grammar_practice_')) {
         const id = partKey.replace('grammar_practice_', '');
-        const topic = GRAMMAR_TOPICS.find(t => String(t.id) === id);
+        const topic = GRAMMAR_TOPICS.find((t) => String(t.id) === id);
         return `Luyện tập Ngữ pháp - Bài ${id}: ${topic?.title || ''}`;
       }
       const allParts = [...EXERCISE_PARTS.listening, ...EXERCISE_PARTS.reading];
-      const found = allParts.find(p => p.key === partKey);
+      const found = allParts.find((p) => p.key === partKey);
       return found ? found.label : partKey.toUpperCase();
     }
     if (key.startsWith('exam_')) {
@@ -1548,7 +1362,7 @@ export default function HomePage() {
   };
 
   const buildDisplayData = (rawData, prefixType) => {
-    return rawData.map(item => {
+    return rawData.map((item) => {
       let targetLessonId;
       if (prefixType === 'exercise') {
         targetLessonId = `exercise_${item.key}`;
@@ -1573,13 +1387,43 @@ export default function HomePage() {
 
   const renderStatusLabel = (status, type = 'lesson') => {
     if (type === 'exam') {
-      if (status === 'not_started') return <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold ${darkMode ? 'bg-white/10 text-slate-300' : 'bg-slate-100 text-slate-500'}`}><span className="w-1.5 h-1.5 rounded-full bg-slate-400"></span>Chưa thi</span>;
-      if (status === 'in_progress') return <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-sky-500/15 text-sky-500 border border-sky-400/30"><span className="w-1.5 h-1.5 rounded-full bg-sky-500 animate-pulse"></span>Đang thi dở</span>;
-      if (status === 'completed') return <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-500/15 text-emerald-500 border border-emerald-400/30"><span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>Đã thi xong</span>;
+      if (status === 'not_started')
+        return (
+          <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold ${darkMode ? 'bg-white/10 text-slate-300' : 'bg-slate-100 text-slate-500'}`}>
+            <span className="w-1.5 h-1.5 rounded-full bg-slate-400"></span>Chưa thi
+          </span>
+        );
+      if (status === 'in_progress')
+        return (
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-sky-500/15 text-sky-500 border border-sky-400/30">
+            <span className="w-1.5 h-1.5 rounded-full bg-sky-500 animate-pulse"></span>Đang thi dở
+          </span>
+        );
+      if (status === 'completed')
+        return (
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-500/15 text-emerald-500 border border-emerald-400/30">
+            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>Đã thi xong
+          </span>
+        );
     } else {
-      if (status === 'not_started') return <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold ${darkMode ? 'bg-white/10 text-slate-300' : 'bg-slate-100 text-slate-500'}`}><span className="w-1.5 h-1.5 rounded-full bg-slate-400"></span>Chưa học</span>;
-      if (status === 'in_progress') return <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-500/15 text-amber-500 border border-amber-400/30"><span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse"></span>Đang làm dở</span>;
-      if (status === 'completed') return <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-500/15 text-emerald-500 border border-emerald-400/30"><span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>Đã hoàn thành</span>;
+      if (status === 'not_started')
+        return (
+          <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold ${darkMode ? 'bg-white/10 text-slate-300' : 'bg-slate-100 text-slate-500'}`}>
+            <span className="w-1.5 h-1.5 rounded-full bg-slate-400"></span>Chưa học
+          </span>
+        );
+      if (status === 'in_progress')
+        return (
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-500/15 text-amber-500 border border-amber-400/30">
+            <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse"></span>Đang làm dở
+          </span>
+        );
+      if (status === 'completed')
+        return (
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-500/15 text-emerald-500 border border-emerald-400/30">
+            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>Đã hoàn thành
+          </span>
+        );
     }
     return null;
   };
@@ -1650,11 +1494,18 @@ export default function HomePage() {
     return (
       <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/70 backdrop-blur-sm p-4">
         <div className={`rounded-3xl p-6 md:p-8 max-w-md w-full shadow-2xl relative border ${darkMode ? 'bg-slate-900 border-white/15 text-white' : 'bg-white border-slate-100 text-slate-800'}`}>
-          <button onClick={() => setSelectedTest(null)} className={`absolute top-4 right-4 w-8 h-8 flex items-center justify-center rounded-full transition ${darkMode ? 'bg-white/10 text-slate-300 hover:bg-white/20' : 'bg-slate-100 text-slate-500 hover:bg-slate-200'}`}>✕</button>
+          <button
+            onClick={() => setSelectedTest(null)}
+            className={`absolute top-4 right-4 w-8 h-8 flex items-center justify-center rounded-full transition ${darkMode ? 'bg-white/10 text-slate-300 hover:bg-white/20' : 'bg-slate-100 text-slate-500 hover:bg-slate-200'}`}
+          >
+            ✕
+          </button>
           <div className="text-center mb-6">
             <span className="inline-flex items-center justify-center w-14 h-14 bg-emerald-500/15 text-emerald-500 rounded-2xl text-2xl mb-3 shadow-inner">🎯</span>
             <h3 className="text-xl font-black">Chọn chế độ phòng thi</h3>
-            <p className="text-xs text-emerald-500 mt-1 uppercase font-extrabold tracking-widest">{selectedTest.bookKey} • TEST {selectedTest.testId}</p>
+            <p className="text-xs text-emerald-500 mt-1 uppercase font-extrabold tracking-widest">
+              {selectedTest.bookKey} • TEST {selectedTest.testId}
+            </p>
           </div>
           <div className="flex flex-col gap-3.5">
             <button
@@ -1686,14 +1537,20 @@ export default function HomePage() {
   // --- POPUP XEM LỊCH SỬ / KẾT QUẢ ---
   const renderHistoryModal = () => {
     if (!historyModalData) return null;
-    const pct = historyModalData.totalQuestions > 0
-      ? Math.min(100, Math.round((historyModalData.score / historyModalData.totalQuestions) * 100))
-      : 100;
+    const pct =
+      historyModalData.totalQuestions > 0
+        ? Math.min(100, Math.round((historyModalData.score / historyModalData.totalQuestions) * 100))
+        : 100;
 
     return (
       <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/70 backdrop-blur-sm p-4">
         <div className={`rounded-3xl p-6 md:p-8 max-w-md w-full shadow-2xl relative border ${darkMode ? 'bg-slate-900 border-white/15 text-white' : 'bg-white border-slate-100 text-slate-800'}`}>
-          <button onClick={() => setHistoryModalData(null)} className={`absolute top-4 right-4 w-8 h-8 flex items-center justify-center rounded-full transition ${darkMode ? 'bg-white/10 text-slate-300 hover:bg-white/20' : 'bg-slate-100 text-slate-500 hover:bg-slate-200'}`}>✕</button>
+          <button
+            onClick={() => setHistoryModalData(null)}
+            className={`absolute top-4 right-4 w-8 h-8 flex items-center justify-center rounded-full transition ${darkMode ? 'bg-white/10 text-slate-300 hover:bg-white/20' : 'bg-slate-100 text-slate-500 hover:bg-slate-200'}`}
+          >
+            ✕
+          </button>
           <div className="text-center mb-5">
             <span className="inline-flex items-center justify-center w-14 h-14 bg-emerald-500/15 text-emerald-500 rounded-2xl text-2xl mb-3">📊</span>
             <h3 className="text-lg font-black">{historyModalData.title}</h3>
@@ -1703,21 +1560,32 @@ export default function HomePage() {
           <div className={`rounded-2xl p-5 border mb-6 space-y-3 ${darkMode ? 'bg-white/5 border-white/10' : 'bg-slate-50 border-slate-100'}`}>
             <div className="flex justify-between items-center">
               <span className={`text-xs font-bold uppercase ${subTextClass}`}>Kết quả đạt được</span>
-              <span className="text-lg font-black text-emerald-500">{historyModalData.score} / {historyModalData.totalQuestions}</span>
+              <span className="text-lg font-black text-emerald-500">
+                {historyModalData.score} / {historyModalData.totalQuestions}
+              </span>
             </div>
             <div className={`w-full h-2.5 rounded-full overflow-hidden ${darkMode ? 'bg-white/10' : 'bg-slate-200'}`}>
               <div className="h-full bg-emerald-500 rounded-full transition-all duration-500" style={{ width: `${pct}%` }}></div>
             </div>
             <div className={`flex justify-between items-center text-xs pt-1 ${subTextClass}`}>
-              <span>Độ chính xác: <strong className={headingTextClass}>{pct}%</strong></span>
+              <span>
+                Độ chính xác: <strong className={headingTextClass}>{pct}%</strong>
+              </span>
               {historyModalData.updatedAt && (
-                <span>Lần cuối: <strong className={headingTextClass}>{new Date(historyModalData.updatedAt).toLocaleDateString('vi-VN')}</strong></span>
+                <span>
+                  Lần cuối: <strong className={headingTextClass}>{new Date(historyModalData.updatedAt).toLocaleDateString('vi-VN')}</strong>
+                </span>
               )}
             </div>
           </div>
 
           <div className="flex gap-3">
-            <button onClick={() => setHistoryModalData(null)} className={`flex-1 py-3 rounded-xl font-bold text-xs transition ${darkMode ? 'bg-white/10 text-slate-300 hover:bg-white/20' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}>Đóng</button>
+            <button
+              onClick={() => setHistoryModalData(null)}
+              className={`flex-1 py-3 rounded-xl font-bold text-xs transition ${darkMode ? 'bg-white/10 text-slate-300 hover:bg-white/20' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}
+            >
+              Đóng
+            </button>
             <button
               onClick={() => {
                 const retryFn = historyModalData.onRetry;
@@ -1743,10 +1611,8 @@ export default function HomePage() {
       const slideStatus = userProgress[`grammar_slide_${topic.id}`]?.status || 'not_started';
       const practiceStatus = userProgress[`exercise_grammar_practice_${topic.id}`]?.status || 'not_started';
 
-      const anyCompleted =
-        videoStatus === 'completed' || slideStatus === 'completed' || practiceStatus === 'completed';
-      const anyStarted =
-        videoStatus !== 'not_started' || slideStatus !== 'not_started' || practiceStatus !== 'not_started';
+      const anyCompleted = videoStatus === 'completed' || slideStatus === 'completed' || practiceStatus === 'completed';
+      const anyStarted = videoStatus !== 'not_started' || slideStatus !== 'not_started' || practiceStatus !== 'not_started';
 
       let overallStatus = 'not_started';
       if (anyCompleted) overallStatus = 'completed';
@@ -1779,12 +1645,8 @@ export default function HomePage() {
               <div className="inline-flex items-center gap-1.5 text-[10px] font-black uppercase tracking-wider text-emerald-500 bg-emerald-500/15 px-2.5 py-0.5 rounded-full mb-1.5">
                 <span>📐 Lộ trình 13 Chuyên Đề</span>
               </div>
-              <h2 className={`text-xl md:text-2xl font-black tracking-tight ${headingTextClass}`}>
-                Cây Kỹ Năng Ngữ Pháp TOEIC
-              </h2>
-              <p className={`text-xs md:text-sm mt-1 ${subTextClass}`}>
-                Chọn xem Video, Slide tóm tắt hoặc vào thẳng Đấu trường Sinh tồn trên từng chuyên đề.
-              </p>
+              <h2 className={`text-xl md:text-2xl font-black tracking-tight ${headingTextClass}`}>Cây Kỹ Năng Ngữ Pháp TOEIC</h2>
+              <p className={`text-xs md:text-sm mt-1 ${subTextClass}`}>Chọn xem Video, Slide tóm tắt hoặc vào thẳng Đấu trường Sinh tồn trên từng chuyên đề.</p>
             </div>
 
             <div className="min-w-[210px]">
@@ -1827,9 +1689,7 @@ export default function HomePage() {
 
         {GRAMMAR_STAGES.map((stage) => {
           const stageTopics = enrichedTopics.filter(
-            (t) =>
-              stage.ids.includes(t.id) &&
-              (grammarFilter === 'all' || t.overallStatus === grammarFilter)
+            (t) => stage.ids.includes(t.id) && (grammarFilter === 'all' || t.overallStatus === grammarFilter)
           );
 
           if (stageTopics.length === 0) return null;
@@ -2014,7 +1874,7 @@ export default function HomePage() {
     );
   };
 
-  // --- DANH SÁCH 13 THẺ CHỦ ĐỀ TỪ VỰNG 3D (VOCAB DECK CARDS) ---
+  // --- DANH SÁCH 13 THẺ CHỦ ĐỀ TỪ VỰNG 3D ---
   const renderVocabTopicCards = (mode) => {
     if (loadingProgress) return <LoadingSkeleton darkMode={darkMode} />;
     const dataList = buildDisplayData(VOCAB_TOPICS, `vocab_${mode}`);
@@ -2032,9 +1892,7 @@ export default function HomePage() {
       { key: 'completed', label: `Đã xong (${completedCount})` },
     ];
 
-    const filteredList = dataList.filter(
-      (item) => vocabFilter === 'all' || item.status === vocabFilter
-    );
+    const filteredList = dataList.filter((item) => vocabFilter === 'all' || item.status === vocabFilter);
 
     return (
       <div className="flex flex-col gap-5">
@@ -2052,9 +1910,7 @@ export default function HomePage() {
                   ← Chọn chế độ khác
                 </button>
                 <span className="text-xs opacity-40">/</span>
-                <span className="text-[11px] font-black uppercase tracking-wider text-emerald-500">
-                  {modeInfo?.label}
-                </span>
+                <span className="text-[11px] font-black uppercase tracking-wider text-emerald-500">{modeInfo?.label}</span>
               </div>
               <h2 className={`text-xl md:text-2xl font-black tracking-tight flex items-center gap-2 ${headingTextClass}`}>
                 <span>{modeInfo?.icon}</span>
@@ -2103,9 +1959,7 @@ export default function HomePage() {
 
         {filteredList.length === 0 ? (
           <div className={`rounded-3xl border p-10 text-center ${cardSurface}`}>
-            <p className={`text-sm font-bold ${subTextClass}`}>
-              Không có chủ đề nào trong mục lọc này!
-            </p>
+            <p className={`text-sm font-bold ${subTextClass}`}>Không có chủ đề nào trong mục lọc này!</p>
           </div>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 w-full">
@@ -2147,18 +2001,11 @@ export default function HomePage() {
           const isCompleted = !isGrammarHub && part.status === 'completed';
           const isInProgress = !isGrammarHub && part.status === 'in_progress';
 
-          // Nếu là mục Luyện tập Ngữ pháp, tính số bài đã xong trong 13 chuyên đề
           const grammarDoneCount = isGrammarHub
             ? GRAMMAR_TOPICS.filter((g) => userProgress[`exercise_grammar_practice_${g.id}`]?.status === 'completed').length
             : 0;
 
-          const pct = isGrammarHub
-            ? Math.round((grammarDoneCount / 13) * 100)
-            : isCompleted
-            ? 100
-            : isInProgress
-            ? 45
-            : 0;
+          const pct = isGrammarHub ? Math.round((grammarDoneCount / 13) * 100) : isCompleted ? 100 : isInProgress ? 45 : 0;
 
           return (
             <Interactive3DCard
@@ -2192,9 +2039,7 @@ export default function HomePage() {
                     </div>
                     <div>
                       <div className="flex items-center gap-2">
-                        <span className="text-[10px] font-black uppercase tracking-widest text-emerald-500">
-                          {part.code}
-                        </span>
+                        <span className="text-[10px] font-black uppercase tracking-widest text-emerald-500">{part.code}</span>
                         <span
                           className={`text-[10px] font-bold px-2 py-0.5 rounded-md ${
                             darkMode ? 'bg-white/10 text-slate-300' : 'bg-slate-100 text-slate-600'
@@ -2203,9 +2048,7 @@ export default function HomePage() {
                           {skillKey === 'listening' ? 'Listening' : 'Reading'}
                         </span>
                       </div>
-                      <h3 className={`font-black text-base sm:text-lg mt-0.5 ${headingTextClass}`}>
-                        {part.label}
-                      </h3>
+                      <h3 className={`font-black text-base sm:text-lg mt-0.5 ${headingTextClass}`}>{part.label}</h3>
                       <p className={`text-xs font-medium ${subTextClass}`}>{part.detail}</p>
                     </div>
                   </div>
@@ -2215,9 +2058,7 @@ export default function HomePage() {
 
                 <div
                   className={`mt-2 px-3.5 py-2 rounded-xl border text-xs font-semibold ${
-                    darkMode
-                      ? 'bg-slate-950/70 border-white/10 text-slate-300'
-                      : 'bg-slate-50 border-slate-200/80 text-slate-600'
+                    darkMode ? 'bg-slate-950/70 border-white/10 text-slate-300' : 'bg-slate-50 border-slate-200/80 text-slate-600'
                   }`}
                 >
                   {part.format}
@@ -2225,12 +2066,8 @@ export default function HomePage() {
 
                 <div className="mt-4">
                   <div className="flex justify-between text-[11px] font-extrabold mb-1">
-                    <span className={subTextClass}>
-                      {isGrammarHub ? 'Chinh phục chuyên đề' : 'Tiến độ luyện tập'}
-                    </span>
-                    <span className="text-emerald-500">
-                      {isGrammarHub ? `${grammarDoneCount}/13 bài (${pct}%)` : `${pct}%`}
-                    </span>
+                    <span className={subTextClass}>{isGrammarHub ? 'Chinh phục chuyên đề' : 'Tiến độ luyện tập'}</span>
+                    <span className="text-emerald-500">{isGrammarHub ? `${grammarDoneCount}/13 bài (${pct}%)` : `${pct}%`}</span>
                   </div>
                   <div className={`w-full h-1.5 rounded-full overflow-hidden ${darkMode ? 'bg-white/10' : 'bg-slate-200'}`}>
                     <div
@@ -2326,13 +2163,10 @@ export default function HomePage() {
       { key: 'completed', label: `Đã xong (${completedCount})` },
     ];
 
-    const filteredTests = dataList.filter(
-      (t) => examFilter === 'all' || t.status === examFilter
-    );
+    const filteredTests = dataList.filter((t) => examFilter === 'all' || t.status === examFilter);
 
     return (
       <div className="flex flex-col gap-5">
-        {/* HEADER TIẾN ĐỘ BỘ ĐỀ + BỘ LỌC */}
         <div className={`rounded-3xl border p-5 shadow-sm ${cardSurface}`}>
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
             <div>
@@ -2347,9 +2181,7 @@ export default function HomePage() {
                   ← Quay lại danh sách Bộ đề
                 </button>
                 <span className="text-xs opacity-40">/</span>
-                <span className="text-[11px] font-black uppercase tracking-wider text-emerald-500">
-                  {bookInfo?.level}
-                </span>
+                <span className="text-[11px] font-black uppercase tracking-wider text-emerald-500">{bookInfo?.level}</span>
               </div>
               <h2 className={`text-xl md:text-2xl font-black tracking-tight flex items-center gap-2 ${headingTextClass}`}>
                 <span>{bookInfo?.icon}</span>
@@ -2396,14 +2228,13 @@ export default function HomePage() {
           </div>
         </div>
 
-        {/* LƯỚI 10 THẺ ĐỀ THI THỬ 3D */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 w-full">
           {filteredTests.map((test) => {
             const isCompleted = test.status === 'completed';
             const isInProgress = test.status === 'in_progress';
             const formattedNum = String(test.id).padStart(2, '0');
             const rawScore = test.progressData?.score ?? 0;
-            const estToeic = isCompleted ? Math.min(990, Math.round((rawScore / 200) * 990 / 5) * 5) : 0;
+            const estToeic = isCompleted ? Math.min(990, Math.round(((rawScore / 200) * 990) / 5) * 5) : 0;
             const scorePct = isCompleted ? Math.min(100, Math.round((rawScore / 200) * 100)) : isInProgress ? 40 : 0;
 
             return (
@@ -2446,17 +2277,12 @@ export default function HomePage() {
                         <span className="text-[10px] font-black uppercase tracking-widest text-emerald-500">
                           {bookInfo?.label} • TEST {formattedNum}
                         </span>
-                        <h3 className={`font-black text-base mt-0.5 ${headingTextClass}`}>
-                          Đề thi thử số {test.id}
-                        </h3>
-                        <p className={`text-[11px] font-semibold ${subTextClass}`}>
-                          200 câu • 120 phút • Listening & Reading
-                        </p>
+                        <h3 className={`font-black text-base mt-0.5 ${headingTextClass}`}>Đề thi thử số {test.id}</h3>
+                        <p className={`text-[11px] font-semibold ${subTextClass}`}>200 câu • 120 phút • Listening & Reading</p>
                       </div>
                     </div>
                   </div>
 
-                  {/* Khung hiển thị điểm số / quy đổi điểm TOEIC */}
                   <div
                     className={`mt-2 px-3 py-2 rounded-xl border text-[11px] font-bold flex items-center justify-between ${
                       isCompleted
@@ -2480,7 +2306,6 @@ export default function HomePage() {
                     )}
                   </div>
 
-                  {/* Thanh đo kết quả */}
                   <div className="mt-3.5">
                     <div className="flex justify-between text-[11px] font-extrabold mb-1">
                       <span className={subTextClass}>{isCompleted ? 'Tỷ lệ chính xác' : 'Trạng thái'}</span>
@@ -2491,11 +2316,7 @@ export default function HomePage() {
                     <div className={`w-full h-1.5 rounded-full overflow-hidden ${darkMode ? 'bg-white/10' : 'bg-slate-200'}`}>
                       <div
                         className={`h-full rounded-full transition-all duration-700 ${
-                          isCompleted
-                            ? 'bg-gradient-to-r from-amber-400 to-emerald-400'
-                            : isInProgress
-                            ? 'bg-sky-400'
-                            : 'bg-transparent'
+                          isCompleted ? 'bg-gradient-to-r from-amber-400 to-emerald-400' : isInProgress ? 'bg-sky-400' : 'bg-transparent'
                         }`}
                         style={{ width: `${scorePct}%` }}
                       />
@@ -2666,14 +2487,7 @@ export default function HomePage() {
                 <div className="flex items-center gap-5 bg-white/5 border border-white/10 backdrop-blur-md p-4 sm:p-5 rounded-3xl shrink-0">
                   <div className="relative w-28 h-28 flex items-center justify-center">
                     <svg className="w-28 h-28 -rotate-90" viewBox="0 0 100 100">
-                      <circle
-                        cx="50"
-                        cy="50"
-                        r={circleRadius}
-                        stroke="rgba(255,255,255,0.1)"
-                        strokeWidth="9"
-                        fill="transparent"
-                      />
+                      <circle cx="50" cy="50" r={circleRadius} stroke="rgba(255,255,255,0.1)" strokeWidth="9" fill="transparent" />
                       <circle
                         cx="50"
                         cy="50"
@@ -2735,14 +2549,10 @@ export default function HomePage() {
                     >
                       <div>
                         <div className="flex items-center justify-between mb-2.5">
-                          <span className={`text-[10px] font-black px-2.5 py-0.5 rounded-full border ${stage.accent}`}>
-                            {stage.step}
-                          </span>
+                          <span className={`text-[10px] font-black px-2.5 py-0.5 rounded-full border ${stage.accent}`}>{stage.step}</span>
                           <span className="text-2xl group-hover:scale-110 transition-transform">{stage.icon}</span>
                         </div>
-                        <h4 className={`font-black text-sm group-hover:text-emerald-500 transition-colors ${headingTextClass}`}>
-                          {stage.title}
-                        </h4>
+                        <h4 className={`font-black text-sm group-hover:text-emerald-500 transition-colors ${headingTextClass}`}>{stage.title}</h4>
                         <p className={`text-[11px] font-semibold mt-1 ${subTextClass}`}>
                           Đã xong: <strong className={headingTextClass}>{stage.done}</strong>/{stage.total} bài
                         </p>
@@ -2831,9 +2641,7 @@ export default function HomePage() {
                   <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
                     <div className="flex items-center gap-2">
                       <span className="text-lg">🎲</span>
-                      <h3 className="text-xs font-black uppercase tracking-wider text-emerald-300">
-                        Chưa biết học gì? Quay Thử Thách Ngay!
-                      </h3>
+                      <h3 className="text-xs font-black uppercase tracking-wider text-emerald-300">Chưa biết học gì? Quay Thử Thách Ngay!</h3>
                     </div>
                     <button
                       onClick={() => pickRandomMission(true)}
@@ -2851,9 +2659,7 @@ export default function HomePage() {
                       }`}
                     >
                       <div className="flex items-start gap-3.5">
-                        <div className="w-12 h-12 rounded-2xl bg-white/10 flex items-center justify-center text-2xl shrink-0">
-                          {randomMission.icon}
-                        </div>
+                        <div className="w-12 h-12 rounded-2xl bg-white/10 flex items-center justify-center text-2xl shrink-0">{randomMission.icon}</div>
                         <div>
                           <span className={`inline-block text-[10px] font-black uppercase px-2.5 py-0.5 rounded-full border mb-1 ${randomMission.badgeColor}`}>
                             {randomMission.category}
@@ -2898,9 +2704,7 @@ export default function HomePage() {
                       <h3 className={`text-xs font-black uppercase tracking-wider ${headingTextClass}`}>🏆 Bục Vinh Quang Lớp Học</h3>
                       <p className={`text-[11px] mt-0.5 ${subTextClass}`}>Xếp hạng theo tổng số bài hoàn thành</p>
                     </div>
-                    <span className="text-[10px] font-black text-amber-500 bg-amber-500/15 px-2.5 py-1 rounded-full">
-                      TOP 5
-                    </span>
+                    <span className="text-[10px] font-black text-amber-500 bg-amber-500/15 px-2.5 py-1 rounded-full">TOP 5</span>
                   </div>
 
                   {leaderboardData.length === 0 ? (
@@ -2922,7 +2726,9 @@ export default function HomePage() {
                               <span className={`text-[10px] font-bold ${subTextClass}`}>{top3[1].count} bài</span>
                             </div>
                           </div>
-                        ) : <div />}
+                        ) : (
+                          <div />
+                        )}
 
                         {top3[0] ? (
                           <div className="flex flex-col items-center text-center">
@@ -2938,7 +2744,9 @@ export default function HomePage() {
                               <span className={`text-[11px] font-extrabold ${darkMode ? 'text-amber-200' : 'text-amber-800'}`}>{top3[0].count} bài</span>
                             </div>
                           </div>
-                        ) : <div />}
+                        ) : (
+                          <div />
+                        )}
 
                         {top3[2] ? (
                           <div className="flex flex-col items-center text-center">
@@ -2954,7 +2762,9 @@ export default function HomePage() {
                               <span className={`text-[10px] font-bold ${darkMode ? 'text-orange-200' : 'text-orange-700'}`}>{top3[2].count} bài</span>
                             </div>
                           </div>
-                        ) : <div />}
+                        ) : (
+                          <div />
+                        )}
                       </div>
 
                       {restRanks.length > 0 && (
@@ -3057,27 +2867,19 @@ export default function HomePage() {
                 <div className="inline-flex items-center gap-1.5 text-[10px] font-black uppercase tracking-wider text-emerald-500 bg-emerald-500/15 px-2.5 py-0.5 rounded-full mb-1.5">
                   <span>✍️ Luyện Chuyên Sâu Từng Phần</span>
                 </div>
-                <h2 className={`text-xl md:text-2xl font-black ${headingTextClass}`}>
-                  Luyện tập theo kỹ năng (Exercises)
-                </h2>
-                <p className={`text-xs md:text-sm mt-1 ${subTextClass}`}>
-                  Chọn kỹ năng Nghe hoặc Đọc để rèn luyện phản xạ từng Part chuẩn cấu trúc TOEIC.
-                </p>
+                <h2 className={`text-xl md:text-2xl font-black ${headingTextClass}`}>Luyện tập theo kỹ năng (Exercises)</h2>
+                <p className={`text-xs md:text-sm mt-1 ${subTextClass}`}>Chọn kỹ năng Nghe hoặc Đọc để rèn luyện phản xạ từng Part chuẩn cấu trúc TOEIC.</p>
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 {EXERCISE_SKILLS.map((skill) => {
                   const doneCount =
                     skill.key === 'listening'
-                      ? EXERCISE_PARTS.listening.filter(
-                          (p) => userProgress[`exercise_${p.key}`]?.status === 'completed'
-                        ).length
+                      ? EXERCISE_PARTS.listening.filter((p) => userProgress[`exercise_${p.key}`]?.status === 'completed').length
                       : EXERCISE_PARTS.reading
                           .filter((p) => p.key !== 'grammar_list')
                           .filter((p) => userProgress[`exercise_${p.key}`]?.status === 'completed').length +
-                        GRAMMAR_TOPICS.filter(
-                          (g) => userProgress[`exercise_grammar_practice_${g.id}`]?.status === 'completed'
-                        ).length;
+                        GRAMMAR_TOPICS.filter((g) => userProgress[`exercise_grammar_practice_${g.id}`]?.status === 'completed').length;
 
                   const pct = Math.min(100, Math.round((doneCount / skill.totalItems) * 100));
 
@@ -3107,9 +2909,7 @@ export default function HomePage() {
                             {skill.icon}
                           </div>
                           <div>
-                            <span className="text-[10px] font-black uppercase tracking-widest text-emerald-500">
-                              {skill.badge}
-                            </span>
+                            <span className="text-[10px] font-black uppercase tracking-widest text-emerald-500">{skill.badge}</span>
                             <h3 className={`font-black text-xl mt-0.5 ${headingTextClass}`}>{skill.label}</h3>
                             <p className={`text-xs font-medium ${subTextClass}`}>{skill.subtitle}</p>
                           </div>
@@ -3117,9 +2917,7 @@ export default function HomePage() {
 
                         <div
                           className={`px-3.5 py-2.5 rounded-xl border text-xs font-semibold ${
-                            darkMode
-                              ? 'bg-slate-950/70 border-white/10 text-slate-300'
-                              : 'bg-slate-50 border-slate-200/80 text-slate-600'
+                            darkMode ? 'bg-slate-950/70 border-white/10 text-slate-300' : 'bg-slate-50 border-slate-200/80 text-slate-600'
                           }`}
                         >
                           {skill.highlight}
@@ -3152,13 +2950,23 @@ export default function HomePage() {
             </div>
           );
         } else {
-          const skillInfo = EXERCISE_SKILLS.find(s => s.key === exerciseSkill);
+          const skillInfo = EXERCISE_SKILLS.find((s) => s.key === exerciseSkill);
           return (
             <div>
               <div className="flex flex-wrap items-center gap-2 mb-2">
-                <button onClick={() => { setExerciseSkill(null); setExercisePart(null); }} className={`text-xs font-bold hover:text-emerald-500 transition cursor-pointer ${subTextClass}`}>← Quay lại Bài tập</button>
+                <button
+                  onClick={() => {
+                    setExerciseSkill(null);
+                    setExercisePart(null);
+                  }}
+                  className={`text-xs font-bold hover:text-emerald-500 transition cursor-pointer ${subTextClass}`}
+                >
+                  ← Quay lại Bài tập
+                </button>
                 <span className="text-xs text-slate-400">/</span>
-                <button onClick={() => setExercisePart(null)} className="text-xs font-bold text-emerald-500 hover:underline cursor-pointer">{skillInfo?.label}</button>
+                <button onClick={() => setExercisePart(null)} className="text-xs font-bold text-emerald-500 hover:underline cursor-pointer">
+                  {skillInfo?.label}
+                </button>
                 {exercisePart === 'grammar_list' && (
                   <>
                     <span className="text-xs text-slate-400">/</span>
@@ -3166,7 +2974,9 @@ export default function HomePage() {
                   </>
                 )}
               </div>
-              <h2 className={`text-xl font-black mb-1 ${headingTextClass}`}>{skillInfo?.icon} {skillInfo?.label}</h2>
+              <h2 className={`text-xl font-black mb-1 ${headingTextClass}`}>
+                {skillInfo?.icon} {skillInfo?.label}
+              </h2>
               <p className={`text-xs md:text-sm mb-4 ${subTextClass}`}>Chọn phần luyện tập bạn muốn làm.</p>
               {exercisePart === 'grammar_list' ? renderGrammarExerciseCards() : renderExercisePartCards(exerciseSkill)}
             </div>
@@ -3181,12 +2991,8 @@ export default function HomePage() {
                 <div className="inline-flex items-center gap-1.5 text-[10px] font-black uppercase tracking-wider text-emerald-500 bg-emerald-500/15 px-2.5 py-0.5 rounded-full mb-1.5">
                   <span>🎯 50 Đề Thi Thử Full-Test 200 Câu</span>
                 </div>
-                <h2 className={`text-xl md:text-2xl font-black ${headingTextClass}`}>
-                  Phòng thi thử chuẩn IIG (Full-Test)
-                </h2>
-                <p className={`text-xs md:text-sm mt-1 ${subTextClass}`}>
-                  Chọn bộ đề thi thử gồm đầy đủ 200 câu Nghe & Đọc có giải thích chi tiết và quy đổi điểm 990.
-                </p>
+                <h2 className={`text-xl md:text-2xl font-black ${headingTextClass}`}>Phòng thi thử chuẩn IIG (Full-Test)</h2>
+                <p className={`text-xs md:text-sm mt-1 ${subTextClass}`}>Chọn bộ đề thi thử gồm đầy đủ 200 câu Nghe & Đọc có giải thích chi tiết và quy đổi điểm 990.</p>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
@@ -3226,9 +3032,7 @@ export default function HomePage() {
                             {book.icon}
                           </div>
                           <div>
-                            <span className="text-[10px] font-black uppercase tracking-widest text-emerald-500">
-                              {book.level}
-                            </span>
+                            <span className="text-[10px] font-black uppercase tracking-widest text-emerald-500">{book.level}</span>
                             <h3 className={`font-black text-lg mt-0.5 ${headingTextClass}`}>{book.label}</h3>
                           </div>
                         </div>
@@ -3237,9 +3041,7 @@ export default function HomePage() {
 
                         <div
                           className={`mt-3 px-3 py-1.5 rounded-xl border text-[11px] font-bold ${
-                            darkMode
-                              ? 'bg-slate-950/70 border-white/10 text-slate-300'
-                              : 'bg-slate-50 border-slate-200/80 text-slate-600'
+                            darkMode ? 'bg-slate-950/70 border-white/10 text-slate-300' : 'bg-slate-50 border-slate-200/80 text-slate-600'
                           }`}
                         >
                           {book.highlight}
@@ -3283,7 +3085,6 @@ export default function HomePage() {
   return (
     <div
       onMouseMove={handleGlobalMouseMove}
-      onClick={handleGlobalClick}
       className={`min-h-screen flex flex-col pb-16 md:pb-0 relative overflow-x-hidden transition-colors duration-500 ${
         darkMode ? 'bg-[#060b14] text-slate-100' : 'bg-[#f4f7f9] text-slate-900'
       } ${roboto.className}`}
@@ -3320,12 +3121,8 @@ export default function HomePage() {
           }}
         />
 
-        <div
-          className={`absolute -top-24 left-1/4 w-[420px] h-[420px] rounded-full blur-3xl animate-aurora transition-colors duration-700 ${ambientTheme.orb1}`}
-        />
-        <div
-          className={`absolute bottom-0 right-10 w-[460px] h-[460px] rounded-full blur-3xl animate-aurora-reverse transition-colors duration-700 ${ambientTheme.orb2}`}
-        />
+        <div className={`absolute -top-24 left-1/4 w-[420px] h-[420px] rounded-full blur-3xl animate-aurora transition-colors duration-700 ${ambientTheme.orb1}`} />
+        <div className={`absolute bottom-0 right-10 w-[460px] h-[460px] rounded-full blur-3xl animate-aurora-reverse transition-colors duration-700 ${ambientTheme.orb2}`} />
 
         {PARALLAX_ICONS.map((item, idx) => (
           <div
@@ -3342,12 +3139,6 @@ export default function HomePage() {
           </div>
         ))}
       </div>
-
-      {/* LỚP CANVAS LASER TRAIL + CLICK SHOCKWAVE */}
-      <canvas
-        ref={laserCanvasRef}
-        className="hidden md:block fixed inset-0 pointer-events-none z-30"
-      />
 
       {/* FLOATING GLASS COMMAND HEADER */}
       <header className="fixed top-3 left-3 right-3 md:left-4 md:right-4 z-40">
@@ -3369,10 +3160,7 @@ export default function HomePage() {
               </svg>
             </button>
 
-            <div
-              onClick={() => handleMenuClick('Tổng quan')}
-              className="flex items-center gap-2.5 cursor-pointer group"
-            >
+            <div onClick={() => handleMenuClick('Tổng quan')} className="flex items-center gap-2.5 cursor-pointer group">
               <div className="relative">
                 <div className="absolute -inset-0.5 rounded-xl bg-gradient-to-r from-emerald-400 to-cyan-400 blur opacity-50 group-hover:opacity-90 transition" />
                 <span className="relative w-8 h-8 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 text-white font-black flex items-center justify-center text-sm shadow-sm">
@@ -3446,9 +3234,7 @@ export default function HomePage() {
             {searchOpen && (
               <div
                 className={`absolute left-0 right-0 mt-2 rounded-2xl border shadow-2xl overflow-hidden z-50 backdrop-blur-2xl ${
-                  darkMode
-                    ? 'bg-slate-900/95 border-white/15 text-slate-100'
-                    : 'bg-white/95 border-slate-200 text-slate-800'
+                  darkMode ? 'bg-slate-900/95 border-white/15 text-slate-100' : 'bg-white/95 border-slate-200 text-slate-800'
                 }`}
               >
                 <div className={`px-3.5 py-2 text-[10px] font-black uppercase tracking-wider border-b flex justify-between ${darkMode ? 'border-white/10 text-slate-400' : 'border-slate-100 text-slate-400'}`}>
@@ -3457,9 +3243,7 @@ export default function HomePage() {
                 </div>
                 <div className="max-h-72 overflow-y-auto divide-y divide-slate-500/10">
                   {filteredSearchResults.length === 0 ? (
-                    <div className="p-5 text-center text-xs text-slate-400">
-                      Không tìm thấy nội dung khớp với &ldquo;{searchQuery}&rdquo;
-                    </div>
+                    <div className="p-5 text-center text-xs text-slate-400">Không tìm thấy nội dung khớp với &ldquo;{searchQuery}&rdquo;</div>
                   ) : (
                     filteredSearchResults.map((item) => (
                       <button
@@ -3495,9 +3279,7 @@ export default function HomePage() {
           <div className="flex items-center gap-2 shrink-0">
             <div
               className={`hidden xl:flex items-center gap-2 px-3 py-1 rounded-xl border text-[11px] font-black ${
-                darkMode
-                  ? 'bg-white/5 border-white/10 text-slate-200'
-                  : 'bg-slate-50 border-slate-200/80 text-slate-700'
+                darkMode ? 'bg-white/5 border-white/10 text-slate-200' : 'bg-slate-50 border-slate-200/80 text-slate-700'
               }`}
             >
               <span className="text-amber-500">🔥 {userStreak}d</span>
@@ -3549,8 +3331,15 @@ export default function HomePage() {
           <div className={`relative w-72 max-w-[80vw] h-full shadow-2xl flex flex-col justify-between p-5 z-10 overflow-y-auto ${darkMode ? 'bg-slate-900 text-white' : 'bg-white text-slate-800'}`}>
             <div>
               <div className={`flex items-center justify-between pb-4 border-b mb-4 ${darkMode ? 'border-white/10' : 'border-slate-100'}`}>
-                <span className="font-black text-base">TOEIC <span className="text-emerald-500">Thầy Băng</span></span>
-                <button onClick={() => setMobileMenuOpen(false)} className={`w-8 h-8 rounded-full flex items-center justify-center ${darkMode ? 'bg-white/10 text-slate-300' : 'bg-slate-100 text-slate-500'}`}>✕</button>
+                <span className="font-black text-base">
+                  TOEIC <span className="text-emerald-500">Thầy Băng</span>
+                </span>
+                <button
+                  onClick={() => setMobileMenuOpen(false)}
+                  className={`w-8 h-8 rounded-full flex items-center justify-center ${darkMode ? 'bg-white/10 text-slate-300' : 'bg-slate-100 text-slate-500'}`}
+                >
+                  ✕
+                </button>
               </div>
               <div className="flex flex-col gap-1.5">
                 {MENU_CONFIG.map((item) => (
@@ -3577,7 +3366,9 @@ export default function HomePage() {
                 <span className="text-xl">{globalRankInfo.badge}</span>
                 <div>
                   <div className="text-xs font-black">{globalRankInfo.title}</div>
-                  <div className="text-[11px] text-amber-500 font-bold">{globalRankInfo.xp} XP • 🔥 {userStreak} ngày</div>
+                  <div className="text-[11px] text-amber-500 font-bold">
+                    {globalRankInfo.xp} XP • 🔥 {userStreak} ngày
+                  </div>
                 </div>
               </div>
               <button
@@ -3608,11 +3399,7 @@ export default function HomePage() {
         >
           <div className="flex flex-col gap-1.5 overflow-y-auto pr-0.5">
             <div className={`flex items-center ${sidebarCollapsed ? 'justify-center' : 'justify-between px-2'} mb-2`}>
-              {!sidebarCollapsed && (
-                <span className={`text-[10px] font-black uppercase tracking-widest ${subTextClass}`}>
-                  Điều hướng
-                </span>
-              )}
+              {!sidebarCollapsed && <span className={`text-[10px] font-black uppercase tracking-widest ${subTextClass}`}>Điều hướng</span>}
               <button
                 onClick={handleToggleSidebarCollapse}
                 title={sidebarCollapsed ? 'Mở rộng thanh điều hướng' : 'Thu gọn thanh điều hướng'}
@@ -3647,9 +3434,7 @@ export default function HomePage() {
                       <span className="text-base leading-none">{item.icon}</span>
                       {!sidebarCollapsed && <span>{item.key}</span>}
                     </div>
-                    {!sidebarCollapsed && isActive && (
-                      <span className="w-1.5 h-1.5 rounded-full bg-slate-950" />
-                    )}
+                    {!sidebarCollapsed && isActive && <span className="w-1.5 h-1.5 rounded-full bg-slate-950" />}
                   </button>
 
                   {!sidebarCollapsed && item.key === 'Ngữ pháp' && isActive && (
@@ -3666,7 +3451,9 @@ export default function HomePage() {
                           }`}
                         >
                           <span>🚩</span>
-                          <span className="truncate">Chặng {idx + 1} (Bài {st.ids[0]}–{st.ids[st.ids.length - 1]})</span>
+                          <span className="truncate">
+                            Chặng {idx + 1} (Bài {st.ids[0]}–{st.ids[st.ids.length - 1]})
+                          </span>
                         </button>
                       ))}
                     </div>
@@ -3681,7 +3468,7 @@ export default function HomePage() {
                             setVocabSubMenu(sub.key);
                             setVocabFilter('all');
                           }}
-                          className={`text-left w-full px-3 py-1.5 rounded-lg text-[11px] transition flex items-center gap-
+                          className={`text-left w-full px-3 py-1.5 rounded-lg text-[11px] transition flex items-center gap-1.5 cursor-pointer ${
                             vocabSubMenu === sub.key
                               ? 'bg-emerald-500/15 text-emerald-500 font-bold'
                               : darkMode
@@ -3701,7 +3488,10 @@ export default function HomePage() {
                       {EXERCISE_SKILLS.map((skill) => (
                         <div key={skill.key} className="flex flex-col">
                           <button
-                            onClick={() => { setExerciseSkill(skill.key); setExercisePart(null); }}
+                            onClick={() => {
+                              setExerciseSkill(skill.key);
+                              setExercisePart(null);
+                            }}
                             className={`text-left w-full px-3 py-1.5 rounded-lg text-[11px] transition flex items-center gap-1.5 cursor-pointer ${
                               exerciseSkill === skill.key
                                 ? 'bg-emerald-500/15 text-emerald-500 font-bold'
@@ -3718,7 +3508,10 @@ export default function HomePage() {
                               {EXERCISE_PARTS[skill.key].map((part) => (
                                 <button
                                   key={part.key}
-                                  onClick={() => { setExercisePart(part.key); handleExerciseNavigation(part.key); }}
+                                  onClick={() => {
+                                    setExercisePart(part.key);
+                                    handleExerciseNavigation(part.key);
+                                  }}
                                   className={`text-left w-full py-1 px-2 rounded-md text-[11px] transition line-clamp-1 cursor-pointer ${
                                     exercisePart === part.key
                                       ? 'text-emerald-500 font-bold bg-emerald-500/10'
@@ -3845,12 +3638,29 @@ export default function HomePage() {
           <div className="max-w-5xl mx-auto">
             {/* BREADCRUMB */}
             <div className={`flex items-center flex-wrap gap-1.5 text-[11px] mb-4 font-bold ${subTextClass}`}>
-              <span onClick={() => handleMenuClick('Tổng quan')} className="cursor-pointer hover:text-emerald-500">Trang chủ</span>
+              <span onClick={() => handleMenuClick('Tổng quan')} className="cursor-pointer hover:text-emerald-500">
+                Trang chủ
+              </span>
               <span>/</span>
               <span className="text-emerald-500">{activeMenu}</span>
-              {vocabSubMenu && activeMenu === 'Từ vựng' && <><span>/</span><span>{VOCAB_SUBMENU.find(s => s.key === vocabSubMenu)?.label}</span></>}
-              {exerciseSkill && activeMenu === 'Bài tập' && <><span>/</span><span>{EXERCISE_SKILLS.find(s => s.key === exerciseSkill)?.label}</span></>}
-              {examBook && activeMenu === 'Luyện đề' && <><span>/</span><span>{EXAM_BOOKS.find(b => b.key === examBook)?.label}</span></>}
+              {vocabSubMenu && activeMenu === 'Từ vựng' && (
+                <>
+                  <span>/</span>
+                  <span>{VOCAB_SUBMENU.find((s) => s.key === vocabSubMenu)?.label}</span>
+                </>
+              )}
+              {exerciseSkill && activeMenu === 'Bài tập' && (
+                <>
+                  <span>/</span>
+                  <span>{EXERCISE_SKILLS.find((s) => s.key === exerciseSkill)?.label}</span>
+                </>
+              )}
+              {examBook && activeMenu === 'Luyện đề' && (
+                <>
+                  <span>/</span>
+                  <span>{EXAM_BOOKS.find((b) => b.key === examBook)?.label}</span>
+                </>
+              )}
             </div>
 
             {renderContent()}
