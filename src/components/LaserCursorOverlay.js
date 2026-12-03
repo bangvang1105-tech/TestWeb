@@ -9,6 +9,13 @@ const BAND_RGB = {
   '990': '251, 191, 36',
 };
 
+const LASER_SKIN_RGB = {
+  cyber_violet: '192, 132, 252',
+  phoenix_fire: '249, 115, 22',
+  emerald_matrix: '52, 211, 153',
+  rose_plasma: '244, 63, 94',
+};
+
 export default function LaserCursorOverlay() {
   const canvasRef = useRef(null);
   const trailRef = useRef([]);
@@ -50,7 +57,7 @@ export default function LaserCursorOverlay() {
       const { clientX, clientY } = e;
       pointerRef.current = { x: clientX, y: clientY };
       trailRef.current.push({ x: clientX, y: clientY, time: performance.now() });
-      if (trailRef.current.length > 28) trailRef.current.shift();
+      if (trailRef.current.length > 30) trailRef.current.shift();
     };
 
     const handleClick = (e) => {
@@ -58,9 +65,9 @@ export default function LaserCursorOverlay() {
       const now = performance.now();
       ripplesRef.current.push({ x: clientX, y: clientY, start: now });
 
-      for (let i = 0; i < 8; i++) {
-        const angle = (Math.PI * 2 * i) / 8 + Math.random() * 0.4;
-        const speed = 1.8 + Math.random() * 2.5;
+      for (let i = 0; i < 9; i++) {
+        const angle = (Math.PI * 2 * i) / 9 + Math.random() * 0.4;
+        const speed = 1.8 + Math.random() * 2.6;
         sparksRef.current.push({
           x: clientX,
           y: clientY,
@@ -76,12 +83,33 @@ export default function LaserCursorOverlay() {
     window.addEventListener('mousemove', handleMouseMove, { passive: true });
     window.addEventListener('click', handleClick, { passive: true });
 
+    const getDynamicRgb = (now) => {
+      const activeSkin = localStorage.getItem('equippedLaserSkin') || 'default';
+      if (activeSkin === 'rainbow_990') {
+        const hue = (now * 0.12) % 360;
+        const c = 1;
+        const x = 1 - Math.abs(((hue / 60) % 2) - 1);
+        let r = 0, g = 0, b = 0;
+        if (hue < 60) { r = c; g = x; }
+        else if (hue < 120) { r = x; g = c; }
+        else if (hue < 180) { g = c; b = x; }
+        else if (hue < 240) { g = x; b = c; }
+        else if (hue < 300) { r = x; b = c; }
+        else { r = c; b = x; }
+        return `${Math.round(r * 235 + 20)}, ${Math.round(g * 235 + 20)}, ${Math.round(b * 235 + 20)}`;
+      }
+      if (LASER_SKIN_RGB[activeSkin]) {
+        return LASER_SKIN_RGB[activeSkin];
+      }
+      const savedBand = localStorage.getItem('targetBand') || '750+';
+      return BAND_RGB[savedBand] || BAND_RGB['750+'];
+    };
+
     const renderLoop = () => {
       ctx.clearRect(0, 0, width, height);
-      const savedBand = localStorage.getItem('targetBand') || '750+';
       const isDark = localStorage.getItem('homeDarkMode') !== 'false';
-      const rgb = BAND_RGB[savedBand] || BAND_RGB['750+'];
       const now = performance.now();
+      const rgb = getDynamicRgb(now);
 
       const px = pointerRef.current.x;
       const py = pointerRef.current.y;
@@ -113,20 +141,20 @@ export default function LaserCursorOverlay() {
       }
 
       // 2. Dải tia laser đuổi chuột
-      trailRef.current = trailRef.current.filter((pt) => now - pt.time < 320);
+      trailRef.current = trailRef.current.filter((pt) => now - pt.time < 340);
       const pts = trailRef.current;
       if (pts.length > 1) {
         for (let i = 1; i < pts.length; i++) {
           const p1 = pts[i - 1];
           const p2 = pts[i];
-          const ageRatio = 1 - (now - p2.time) / 320;
+          const ageRatio = 1 - (now - p2.time) / 340;
           if (ageRatio <= 0) continue;
 
           ctx.beginPath();
           ctx.moveTo(p1.x, p1.y);
           ctx.lineTo(p2.x, p2.y);
-          ctx.strokeStyle = `rgba(${rgb}, ${ageRatio * (isDark ? 0.45 : 0.35)})`;
-          ctx.lineWidth = ageRatio * 10;
+          ctx.strokeStyle = `rgba(${rgb}, ${ageRatio * (isDark ? 0.48 : 0.36)})`;
+          ctx.lineWidth = ageRatio * 11;
           ctx.lineCap = 'round';
           ctx.stroke();
 
@@ -134,20 +162,20 @@ export default function LaserCursorOverlay() {
           ctx.moveTo(p1.x, p1.y);
           ctx.lineTo(p2.x, p2.y);
           ctx.strokeStyle = isDark
-            ? `rgba(255, 255, 255, ${ageRatio * 0.85})`
-            : `rgba(${rgb}, ${ageRatio * 0.9})`;
-          ctx.lineWidth = ageRatio * 2.6;
+            ? `rgba(255, 255, 255, ${ageRatio * 0.88})`
+            : `rgba(${rgb}, ${ageRatio * 0.92})`;
+          ctx.lineWidth = ageRatio * 2.8;
           ctx.lineCap = 'round';
           ctx.stroke();
         }
 
         const head = pts[pts.length - 1];
-        const glowGrad = ctx.createRadialGradient(head.x, head.y, 0, head.x, head.y, 18);
-        glowGrad.addColorStop(0, `rgba(${rgb}, 0.8)`);
+        const glowGrad = ctx.createRadialGradient(head.x, head.y, 0, head.x, head.y, 20);
+        glowGrad.addColorStop(0, `rgba(${rgb}, 0.85)`);
         glowGrad.addColorStop(1, `rgba(${rgb}, 0)`);
         ctx.fillStyle = glowGrad;
         ctx.beginPath();
-        ctx.arc(head.x, head.y, 18, 0, Math.PI * 2);
+        ctx.arc(head.x, head.y, 20, 0, Math.PI * 2);
         ctx.fill();
       }
 
@@ -156,9 +184,9 @@ export default function LaserCursorOverlay() {
       ripplesRef.current.forEach((r) => {
         const progress = (now - r.start) / 650;
         ctx.beginPath();
-        ctx.arc(r.x, r.y, 8 + progress * 75, 0, Math.PI * 2);
-        ctx.strokeStyle = `rgba(${rgb}, ${(1 - progress) * (isDark ? 0.65 : 0.45)})`;
-        ctx.lineWidth = (1 - progress) * 3;
+        ctx.arc(r.x, r.y, 8 + progress * 78, 0, Math.PI * 2);
+        ctx.strokeStyle = `rgba(${rgb}, ${(1 - progress) * (isDark ? 0.68 : 0.45)})`;
+        ctx.lineWidth = (1 - progress) * 3.2;
         ctx.stroke();
       });
 
@@ -168,7 +196,7 @@ export default function LaserCursorOverlay() {
         s.x += s.vx;
         s.y += s.vy;
         ctx.beginPath();
-        ctx.arc(s.x, s.y, (1 - progress) * 2.5, 0, Math.PI * 2);
+        ctx.arc(s.x, s.y, (1 - progress) * 2.6, 0, Math.PI * 2);
         ctx.fillStyle = `rgba(${rgb}, ${1 - progress})`;
         ctx.fill();
       });

@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { Roboto } from 'next/font/google';
 import { db } from '@/firebase';
 import { collection, getDocs, doc, getDoc, setDoc, query, orderBy, limit } from 'firebase/firestore';
+import ArenaShopAndBadgesModal, { AVATAR_FRAMES } from '@/components/ArenaShopAndBadges';
 
 const roboto = Roboto({
   weight: ['400', '500', '700', '900'],
@@ -956,6 +957,15 @@ export default function HomePage() {
 
   const [currentUserId, setCurrentUserId] = useState('');
   const [isMounted, setIsMounted] = useState(false);
+  const [shopModalOpen, setShopModalOpen] = useState(false);
+  const [userStoreData, setUserStoreData] = useState({
+    spentXp: 0,
+    unlockedSkins: ['default'],
+    equippedSkin: 'default',
+    unlockedFrames: ['none'],
+    equippedFrame: 'none',
+    streakFreezes: 0,
+  });
 
   const ambientTheme = BAND_AMBIENT_THEMES[targetBand] || BAND_AMBIENT_THEMES['750+'];
 
@@ -1038,6 +1048,12 @@ export default function HomePage() {
           }
         }
         setUserStreak(currentStreak);
+        if (userSnap.exists() && userSnap.data().store) {
+          const st = userSnap.data().store;
+          setUserStoreData(st);
+          if (st.equippedSkin) localStorage.setItem('equippedLaserSkin', st.equippedSkin);
+          if (st.equippedFrame) localStorage.setItem('equippedAvatarFrame', st.equippedFrame);
+        }
 
         await setDoc(
           userRef,
@@ -3288,7 +3304,13 @@ export default function HomePage() {
               <span className="opacity-30">|</span>
               <span className="text-cyan-500">🎯 {targetBand}</span>
             </div>
-
+<button
+              onClick={() => setShopModalOpen(true)}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-black bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 shadow-sm hover:brightness-110 transition cursor-pointer"
+            >
+              <span>🛒</span>
+              <span className="hidden md:inline">Cửa hàng XP</span>
+            </button>
             <button
               onClick={handleToggleDarkMode}
               title={darkMode ? 'Chuyển sang giao diện Ban ngày' : 'Chuyển sang Đấu trường Đêm'}
@@ -3694,6 +3716,17 @@ export default function HomePage() {
       {/* POPUPS */}
       {renderExamModePopup()}
       {renderHistoryModal()}
+      <ArenaShopAndBadgesModal
+        isOpen={shopModalOpen}
+        onClose={() => setShopModalOpen(false)}
+        darkMode={darkMode}
+        currentUserId={currentUserId}
+        totalEarnedXp={globalRankInfo.xp}
+        userStoreData={userStoreData}
+        onUpdateStoreData={setUserStoreData}
+        userProgress={userProgress}
+        userStreak={userStreak}
+      />
     </div>
   );
 }
