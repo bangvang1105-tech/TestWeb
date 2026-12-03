@@ -104,7 +104,7 @@ function generateMatchCardsForRound(fullPool, roundIndex, itemsPerRound = 10) {
 }
 
 // Tô sáng từ khóa tiếng Anh bên trong câu ví dụ
-function renderHighlightedExample(sentence, targetWord) {
+function renderHighlightedExample(sentence, targetWord, onLightBg = false) {
   if (!sentence || !targetWord) return sentence;
   const escaped = targetWord.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const regex = new RegExp(`(${escaped}\\w*)`, 'gi');
@@ -113,7 +113,11 @@ function renderHighlightedExample(sentence, targetWord) {
     part.toLowerCase().startsWith(targetWord.toLowerCase()) ? (
       <span
         key={i}
-        className="font-black text-emerald-400 underline decoration-emerald-400/50 decoration-2 underline-offset-4 px-1 rounded bg-emerald-500/15"
+        className={`font-black underline decoration-2 underline-offset-4 px-1 rounded ${
+          onLightBg
+            ? 'text-amber-200 decoration-amber-200/70 bg-black/20'
+            : 'text-emerald-400 decoration-emerald-400/50 bg-emerald-500/15'
+        }`}
       >
         {part}
       </span>
@@ -144,13 +148,21 @@ function VocabularyContent() {
   const [searchTerm, setSearchTerm] = useState('');
   const [blurMeanings, setBlurMeanings] = useState(false);
   const [stageRevealed, setStageRevealed] = useState(false);
-  const [revealedIndices, setRevealedIndices] = useState({});
   const [masteredWords, setMasteredWords] = useState({});
   const [speakingId, setSpeakingId] = useState(null);
   const [isAutoPlaying, setIsAutoPlaying] = useState(false);
   const autoPlayAbortRef = useRef(false);
 
-  // States cho các chế độ luyện tập & minigames
+  // States nâng cao cho chế độ Flashcards (Smart 3D Stacked Deck)
+  const [fcDeck, setFcDeck] = useState([]); // Mảng các index gốc trong `words` theo thứ tự luyện
+  const [fcPos, setFcPos] = useState(0); // Vị trí hiện tại trong `fcDeck`
+  const [fcRatings, setFcRatings] = useState({}); // { [origIdx]: 'again' | 'hard' | 'known' }
+  const [fcCombo, setFcCombo] = useState(0);
+  const [fcMaxCombo, setFcMaxCombo] = useState(0);
+  const [fcReverse, setFcReverse] = useState(false); // false: Anh -> Việt, true: Việt -> Anh
+  const [fcSwipeDir, setFcSwipeDir] = useState(null); // 'left' | 'right' | null
+
+  // States cho các chế độ luyện tập & minigames khác
   const [currentIndex, setCurrentIndex] = useState(0);
   const [isFlipped, setIsFlipped] = useState(false);
 
@@ -240,6 +252,12 @@ function VocabularyContent() {
         setCurrentIndex(0);
         setStageIndex(0);
         setStageRevealed(false);
+        setFcDeck([]);
+        setFcPos(0);
+        setFcRatings({});
+        setFcCombo(0);
+        setFcMaxCombo(0);
+        setFcSwipeDir(null);
         setUserAnswer('');
         setListenChecked(false);
         setListenResult(null);
@@ -285,6 +303,7 @@ function VocabularyContent() {
         if (parsedData.length === 0) throw new Error('File tài liệu từ vựng rỗng.');
 
         setWords(parsedData);
+        setFcDeck(parsedData.map((_, idx) => idx));
         const randomizedPool = shuffleArray([...parsedData]);
         setShuffledPool(randomizedPool);
 
@@ -299,6 +318,7 @@ function VocabularyContent() {
           }
         }
         setCurrentIndex(savedIndex);
+        if (mode === 'flashcard') setFcPos(Math.min(savedIndex, parsedData.length - 1));
         if (mode === 'quiz') setQuizScore(savedScore);
         if (mode === 'typer') setTyperScore(savedScore);
         if (mode === 'invaders') setGameScore(savedScore);
@@ -337,7 +357,7 @@ function VocabularyContent() {
     fetchAndParseExcelData();
   }, [topicId, mode, isResume, CURRENT_USER_ID]);
 
-  // Phím tắt bàn phím cho Sân Khấu Tiêu Điểm (ArrowLeft, ArrowRight, Space, Enter)
+  // Phím tắt bàn phím cho Sân Khấu Tiêu Điểm (mode === 'learn')
   useEffect(() => {
     if (mode !== 'learn' || learnViewMode !== 'stage' || words.length === 0) return;
 
@@ -355,7 +375,7 @@ function VocabularyContent() {
       } else if (e.code === 'Space') {
         e.preventDefault();
         const w = words[stageIndex];
-        if (w) playAudio(w.word, 'word', `stage_us`, null, 'en-US');
+        if (w) playAudio(w.word, 'word', 'stage_us', null, 'en-US');
       } else if (e.key === 'Enter') {
         e.preventDefault();
         const w = words[stageIndex];
@@ -371,14 +391,48 @@ function VocabularyContent() {
     return () => window.removeEventListener('keydown', handleKey);
   }, [mode, learnViewMode, words, stageIndex, masteredWords]);
 
+  // Phím tắt bàn phím cho Flashcards 3D (Space lật, 1 Chưa nhớ, 2 Hơi nhớ, 3 Đã thuộc)
+  useEffect(() => {
+    if (mode !== 'flashcard' || fcDeck.length === 0 || showCompleteModal) return;
+
+    const handleFcKey = (e) => {
+      if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+
+      if (e.code === 'Space') {
+        e.preventDefault();
+        setIsFlipped((prev) => !prev);
+      } else if (e.key === '1') {
+        e.preventDefault();
+        handleRateFlashcard('again');
+      } else if (e.key === '2') {
+        e.preventDefault();
+        handleRateFlashcard('hard');
+      } else if (e.key === '3') {
+        e.preventDefault();
+        handleRateFlashcard('known');
+      } else if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        if (fcPos > 0) {
+          setIsFlipped(false);
+          setFcPos((p) => p - 1);
+        }
+      }
+    };
+
+    window.addEventListener('keydown', handleFcKey);
+    return () => window.removeEventListener('keydown', handleFcKey);
+  }, [mode, fcDeck, fcPos, showCompleteModal, fcRatings, fcCombo]);
+
   useEffect(() => {
     async function saveProgress() {
       if (!CURRENT_USER_ID || loading || words.length === 0) return;
 
       const totalElements = mode === 'match' ? Math.ceil(words.length / 10) : words.length;
+      const activeIdx = mode === 'flashcard' ? fcPos : currentIndex;
 
-      if (currentIndex > 0 && currentIndex < totalElements - 1) {
+      if (activeIdx > 0 && activeIdx < totalElements - 1) {
         let currentScore = 0;
+        if (mode === 'flashcard') currentScore = Object.values(fcRatings).filter((r) => r === 'known').length;
         if (mode === 'quiz') currentScore = quizScore;
         if (mode === 'typer') currentScore = typerScore;
         if (mode === 'invaders') currentScore = gameScore;
@@ -389,7 +443,7 @@ function VocabularyContent() {
             doc(db, 'users', CURRENT_USER_ID, 'progress', `vocab_${mode}_${topicId}`),
             {
               status: 'in_progress',
-              currentIndex: currentIndex,
+              currentIndex: activeIdx,
               score: currentScore,
               totalQuestions: totalElements,
               updatedAt: new Date().toISOString(),
@@ -402,7 +456,7 @@ function VocabularyContent() {
       }
     }
     saveProgress();
-  }, [currentIndex, CURRENT_USER_ID, mode, topicId, loading, words.length, quizScore, typerScore, gameScore, matchRoundCompletion]);
+  }, [currentIndex, fcPos, fcRatings, CURRENT_USER_ID, mode, topicId, loading, words.length, quizScore, typerScore, gameScore, matchRoundCompletion]);
 
   useEffect(() => {
     if (mode !== 'typer' || isTyperFinished || loading || shuffledPool.length === 0) return;
@@ -554,6 +608,67 @@ function VocabularyContent() {
     });
   };
 
+  // --- CÁC HÀM ĐIỀU KHIỂN FLASHCARDS 3D STACKED DECK ---
+  const handleRateFlashcard = (rating) => {
+    if (fcDeck.length === 0) return;
+    const origIdx = fcDeck[fcPos];
+    const updatedRatings = { ...fcRatings, [origIdx]: rating };
+    setFcRatings(updatedRatings);
+
+    // Đồng bộ luôn từ đã thuộc với trạng thái chung của chủ đề
+    const wordObj = words[origIdx];
+    if (wordObj && rating === 'known' && !masteredWords[wordObj.word]) {
+      toggleMasteredWord(wordObj.word);
+    }
+
+    if (rating === 'known') {
+      const nextCombo = fcCombo + 1;
+      setFcCombo(nextCombo);
+      if (nextCombo > fcMaxCombo) setFcMaxCombo(nextCombo);
+      setFcSwipeDir('right');
+    } else {
+      setFcCombo(0);
+      setFcSwipeDir('left');
+    }
+
+    setTimeout(() => {
+      setFcSwipeDir(null);
+      setIsFlipped(false);
+
+      // Nếu "Chưa nhớ" (again), đẩy thẻ đó xuống cuối hàng đợi để ôn lặp lại
+      let nextDeck = [...fcDeck];
+      if (rating === 'again') {
+        nextDeck.push(origIdx);
+        setFcDeck(nextDeck);
+      }
+
+      if (fcPos + 1 < nextDeck.length) {
+        setFcPos(fcPos + 1);
+      } else {
+        const knownTotal = Object.values(updatedRatings).filter((r) => r === 'known').length;
+        handleFinishSession(knownTotal);
+      }
+    }, 220);
+  };
+
+  const handleShuffleFlashcards = () => {
+    const shuffled = shuffleArray(words.map((_, i) => i));
+    setFcDeck(shuffled);
+    setFcPos(0);
+    setIsFlipped(false);
+    setFcCombo(0);
+  };
+
+  const handleReviewUnlearnedFlashcards = () => {
+    const unlearnedIndices = words
+      .map((_, i) => i)
+      .filter((i) => fcRatings[i] !== 'known');
+    if (unlearnedIndices.length === 0) return;
+    setFcDeck(shuffleArray(unlearnedIndices));
+    setFcPos(0);
+    setIsFlipped(false);
+  };
+
   const handleFinishSession = async (finalScore = null) => {
     const totalElements = mode === 'match' ? Math.ceil(words.length / 10) : words.length;
     const scoreToSave = finalScore !== null ? finalScore : totalElements;
@@ -578,11 +693,6 @@ function VocabularyContent() {
     }
     setShowCompleteModal(true);
   };
-  const goToFlashcard = (idx) => {
-    setIsFlipped(false);
-    setCurrentIndex(idx);
-  };
-
   const goToListen = (idx) => {
     setCurrentIndex(idx);
     setUserAnswer('');
@@ -839,75 +949,365 @@ function VocabularyContent() {
 
   switch (mode) {
     case 'flashcard': {
-      const currentCard = words[currentIndex];
-      return (
-        <div className={`${roboto.className} min-h-screen flex flex-col antialiased relative overflow-x-hidden ${darkMode ? 'bg-[#060b14] text-slate-100' : 'bg-[#f4f7f9] text-slate-900'}`}>
-          {renderFloatingTopBar(`Flashcards • ${currentIndex + 1}/${words.length}`)}
+      const currentOrigIdx = fcDeck[fcPos] ?? 0;
+      const currentCard = words[currentOrigIdx] || words[0];
+      const currentRating = fcRatings[currentOrigIdx];
 
-          <div className="flex-1 flex flex-col lg:flex-row p-4 max-w-6xl w-full mx-auto gap-8 items-start justify-center mt-6 relative z-10">
-            <div className={`w-full lg:w-80 p-6 rounded-3xl border shadow-xl h-fit ${surfaceCard}`}>
-              <h3 className="font-black mb-4 uppercase text-xs tracking-wider text-center text-emerald-500">Danh sách từ vựng ({words.length})</h3>
-              <div className="grid grid-cols-5 gap-2 max-h-80 overflow-y-auto pr-1">
-                {words.map((_, i) => (
+      const knownCount = Object.values(fcRatings).filter((r) => r === 'known').length;
+      const hardCount = Object.values(fcRatings).filter((r) => r === 'hard').length;
+      const againCount = Object.values(fcRatings).filter((r) => r === 'again').length;
+      const deckPct = fcDeck.length > 0 ? Math.min(100, Math.round(((fcPos + 1) / fcDeck.length) * 100)) : 0;
+
+      return (
+        <div className={`${roboto.className} min-h-screen flex flex-col antialiased relative overflow-x-hidden transition-colors duration-500 ${darkMode ? 'bg-[#060b14] text-slate-100' : 'bg-[#f4f7f9] text-slate-900'}`}>
+          {/* LỚP NỀN LƯỚI TỌA ĐỘ & CỰC QUANG */}
+          <div className="fixed inset-0 pointer-events-none z-0 overflow-hidden">
+            <div
+              className={`absolute inset-0 bg-[size:36px_36px] ${
+                darkMode
+                  ? 'bg-[linear-gradient(to_right,rgba(255,255,255,0.035)_1px,transparent_1px),linear-gradient(to_bottom,rgba(255,255,255,0.035)_1px,transparent_1px)]'
+                  : 'bg-[linear-gradient(to_right,rgba(15,23,42,0.045)_1px,transparent_1px),linear-gradient(to_bottom,rgba(15,23,42,0.045)_1px,transparent_1px)]'
+              }`}
+            />
+            <div className="absolute -top-24 left-1/4 w-[420px] h-[420px] rounded-full blur-3xl bg-sky-400/20" />
+            <div className="absolute bottom-0 right-10 w-[440px] h-[440px] rounded-full blur-3xl bg-emerald-400/15" />
+          </div>
+
+          {renderFloatingTopBar(`Smart Flashcards • Thẻ ${fcPos + 1}/${fcDeck.length}`)}
+
+          <div className="flex-1 flex flex-col lg:flex-row p-4 md:p-6 max-w-6xl w-full mx-auto gap-6 items-start justify-center mt-2 relative z-10">
+            {/* CỘT TRÁI: BẢNG ĐIỀU KHIỂN TRẠNG THÁI & THỐNG KÊ TRÍ NHỚ */}
+            <div className={`w-full lg:w-80 p-5 rounded-3xl border shadow-xl h-fit flex flex-col gap-4 ${surfaceCard}`}>
+              <div className="flex items-center justify-between">
+                <h3 className="font-black uppercase text-xs tracking-wider text-emerald-500">
+                  🧭 Bản Đồ Bộ Bài ({words.length})
+                </h3>
+                {fcCombo >= 2 && (
+                  <span className="text-[11px] font-black px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-400 border border-amber-400/40 animate-pulse">
+                    🔥 Combo x{fcCombo}
+                  </span>
+                )}
+              </div>
+
+              {/* 3 Chỉ số phân loại nhanh */}
+              <div className="grid grid-cols-3 gap-2 text-center">
+                <div className={`p-2 rounded-2xl border ${darkMode ? 'bg-emerald-500/10 border-emerald-400/30' : 'bg-emerald-50 border-emerald-200'}`}>
+                  <div className="text-sm font-black text-emerald-400">{knownCount}</div>
+                  <div className="text-[10px] font-bold text-emerald-500">Đã thuộc</div>
+                </div>
+                <div className={`p-2 rounded-2xl border ${darkMode ? 'bg-amber-500/10 border-amber-400/30' : 'bg-amber-50 border-amber-200'}`}>
+                  <div className="text-sm font-black text-amber-400">{hardCount}</div>
+                  <div className="text-[10px] font-bold text-amber-500">Hơi nhớ</div>
+                </div>
+                <div className={`p-2 rounded-2xl border ${darkMode ? 'bg-rose-500/10 border-rose-400/30' : 'bg-rose-50 border-rose-200'}`}>
+                  <div className="text-sm font-black text-rose-400">{againCount}</div>
+                  <div className="text-[10px] font-bold text-rose-500">Chưa nhớ</div>
+                </div>
+              </div>
+
+              {/* Lưới các ô số tô màu theo trạng thái */}
+              <div className="grid grid-cols-5 gap-2 max-h-64 overflow-y-auto pr-1">
+                {words.map((w, origIdx) => {
+                  const rating = fcRatings[origIdx];
+                  const isCurrent = origIdx === currentOrigIdx;
+
+                  let tileCls = darkMode
+                    ? 'bg-white/5 text-slate-300 border-white/10 hover:bg-white/15'
+                    : 'bg-slate-100 text-slate-600 border-slate-200 hover:bg-slate-200';
+
+                  if (rating === 'known') {
+                    tileCls = 'bg-emerald-500/20 text-emerald-400 border-emerald-400/40';
+                  } else if (rating === 'hard') {
+                    tileCls = 'bg-amber-500/20 text-amber-400 border-amber-400/40';
+                  } else if (rating === 'again') {
+                    tileCls = 'bg-rose-500/20 text-rose-400 border-rose-400/40';
+                  }
+
+                  if (isCurrent) {
+                    tileCls = 'bg-gradient-to-br from-emerald-400 to-teal-500 text-slate-950 border-emerald-300 shadow-md scale-105 font-black';
+                  }
+
+                  return (
+                    <button
+                      key={origIdx}
+                      title={w.word}
+                      onClick={() => {
+                        const foundPos = fcDeck.findIndex((dIdx) => dIdx === origIdx);
+                        setIsFlipped(false);
+                        if (foundPos >= 0) {
+                          setFcPos(foundPos);
+                        } else {
+                          const newDeck = [...fcDeck, origIdx];
+                          setFcDeck(newDeck);
+                          setFcPos(newDeck.length - 1);
+                        }
+                      }}
+                      className={`py-2 rounded-xl font-bold text-xs border transition-all cursor-pointer ${tileCls}`}
+                    >
+                      {origIdx + 1}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Các công cụ điều khiển bộ thẻ */}
+              <div className={`pt-3 border-t flex flex-col gap-2 ${darkMode ? 'border-white/10' : 'border-slate-100'}`}>
+                <div className="grid grid-cols-2 gap-2">
                   <button
-                    key={i}
-                    onClick={() => goToFlashcard(i)}
-                    className={`py-2 rounded-xl font-bold text-xs transition-all cursor-pointer ${
-                      currentIndex === i
-                        ? 'bg-emerald-500 text-slate-950 shadow-md scale-105'
-                        : darkMode
-                        ? 'bg-white/5 text-slate-300 hover:bg-white/15'
-                        : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                    onClick={handleShuffleFlashcards}
+                    className={`py-2 px-2.5 rounded-xl text-[11px] font-extrabold border transition cursor-pointer flex items-center justify-center gap-1 ${
+                      darkMode ? 'bg-white/5 border-white/10 text-slate-200 hover:bg-white/15' : 'bg-slate-100 border-slate-200 text-slate-700 hover:bg-slate-200'
                     }`}
                   >
-                    {i + 1}
+                    <span>🔀</span>
+                    <span>Xáo trộn</span>
                   </button>
-                ))}
+
+                  <button
+                    onClick={() => {
+                      setIsFlipped(false);
+                      setFcReverse((prev) => !prev);
+                    }}
+                    className={`py-2 px-2.5 rounded-xl text-[11px] font-extrabold border transition cursor-pointer flex items-center justify-center gap-1 ${
+                      fcReverse
+                        ? 'bg-sky-500/20 border-sky-400/40 text-sky-400'
+                        : darkMode
+                        ? 'bg-white/5 border-white/10 text-slate-200 hover:bg-white/15'
+                        : 'bg-slate-100 border-slate-200 text-slate-700 hover:bg-slate-200'
+                    }`}
+                  >
+                    <span>🔄</span>
+                    <span>{fcReverse ? 'Việt → Anh' : 'Anh → Việt'}</span>
+                  </button>
+                </div>
+
+                {knownCount < words.length && (hardCount > 0 || againCount > 0) && (
+                  <button
+                    onClick={handleReviewUnlearnedFlashcards}
+                    className="w-full py-2 px-3 rounded-xl text-[11px] font-black bg-amber-500/20 border border-amber-400/40 text-amber-400 hover:bg-amber-500 hover:text-slate-950 transition cursor-pointer"
+                  >
+                    🔁 Ôn tập trung {words.length - knownCount} từ chưa thuộc
+                  </button>
+                )}
               </div>
             </div>
 
-            <div className="flex-1 w-full max-w-xl flex flex-col gap-6">
-              <div onClick={() => setIsFlipped(!isFlipped)} className="w-full h-80 cursor-pointer [perspective:1000px] select-none">
-                <div className={`relative w-full h-full duration-500 [transform-style:preserve-3d] ${isFlipped ? '[transform:rotateY(180deg)]' : ''}`}>
-                  <div className={`absolute inset-0 w-full h-full rounded-3xl border shadow-xl p-8 flex flex-col items-center justify-center text-center [backface-visibility:hidden] ${surfaceCard}`}>
-                    <h2 className={`text-4xl font-black tracking-tight ${headingText}`}>{currentCard?.word}</h2>
-                    <p className={`text-sm font-mono font-semibold mt-2 px-3 py-1 rounded-full ${darkMode ? 'bg-white/10 text-cyan-300' : 'bg-slate-100 text-slate-500'}`}>{currentCard?.ipa}</p>
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        playAudio(currentCard?.word, 'word');
-                      }}
-                      className="mt-4 px-4 py-1.5 rounded-xl bg-emerald-500/20 text-emerald-400 text-xs font-extrabold cursor-pointer"
-                    >
-                      🔊 Nghe phát âm
-                    </button>
-                  </div>
-                  <div className="absolute inset-0 w-full h-full rounded-3xl bg-gradient-to-br from-emerald-500 to-teal-600 text-white shadow-xl p-8 flex flex-col items-center justify-center text-center [backface-visibility:hidden] [transform:rotateY(180deg)]">
-                    <h3 className="text-2xl font-black px-2">{currentCard?.meaning}</h3>
-                    <p className="text-xs font-medium max-w-sm italic leading-relaxed mt-4 opacity-95">&ldquo;{currentCard?.example}&rdquo;</p>
+            {/* CỘT PHẢI: CHỒNG BÀI 3D TƯƠNG TÁC + BỘ NÚT PHÂN LOẠI TRÍ NHỚ */}
+            <div className="flex-1 w-full max-w-xl flex flex-col gap-5">
+              {/* Thanh tiến độ phiên lật thẻ */}
+              <div className={`px-4 py-3 rounded-2xl border flex items-center justify-between gap-4 ${surfaceCard}`}>
+                <div className="flex items-center gap-2 text-xs font-extrabold">
+                  <span className="text-emerald-500">Tiến trình phiên:</span>
+                  <span className={headingText}>
+                    {fcPos + 1} / {fcDeck.length} thẻ
+                  </span>
+                </div>
+                <div className="flex-1 max-w-[180px] h-2 rounded-full overflow-hidden bg-slate-500/20">
+                  <div
+                    className="h-full bg-gradient-to-r from-emerald-400 to-cyan-400 rounded-full transition-all duration-300"
+                    style={{ width: `${deckPct}%` }}
+                  />
+                </div>
+                <span className={`hidden sm:inline text-[11px] font-semibold ${subText}`}>
+                  Phím: <kbd className="px-1.5 py-0.5 rounded bg-slate-500/20 font-mono">Space</kbd> lật •{' '}
+                  <kbd className="px-1.5 py-0.5 rounded bg-slate-500/20 font-mono">1-2-3</kbd> chọn
+                </span>
+              </div>
+
+              {/* CHỒNG BÀI 3D (3D STACKED CARD DECK) */}
+              <div className="relative pt-3 pb-2">
+                {/* Lớp thẻ nền thứ 3 (sâu nhất) */}
+                <div
+                  className={`absolute inset-x-8 top-0 h-80 rounded-[2rem] border transition-all duration-300 ${
+                    darkMode ? 'bg-slate-900/40 border-white/5' : 'bg-white/50 border-slate-200/60'
+                  } scale-[0.92] -translate-y-2 pointer-events-none`}
+                />
+                {/* Lớp thẻ nền thứ 2 */}
+                <div
+                  className={`absolute inset-x-4 top-1.5 h-80 rounded-[2rem] border transition-all duration-300 ${
+                    darkMode ? 'bg-slate-900/65 border-white/10' : 'bg-white/75 border-slate-200/80'
+                  } scale-[0.96] -translate-y-1 pointer-events-none`}
+                />
+
+                {/* THẺ CHÍNH PHÍA TRƯỚC (LẬT 3D 180 ĐỘ) */}
+                <div
+                  onClick={() => setIsFlipped(!isFlipped)}
+                  style={{
+                    transform:
+                      fcSwipeDir === 'right'
+                        ? 'translateX(42px) rotate(5deg)'
+                        : fcSwipeDir === 'left'
+                        ? 'translateX(-42px) rotate(-5deg)'
+                        : 'translateX(0) rotate(0deg)',
+                    opacity: fcSwipeDir ? 0.45 : 1,
+                  }}
+                  className="relative w-full h-80 sm:h-[340px] cursor-pointer [perspective:1100px] select-none transition-all duration-200"
+                >
+                  <div className={`relative w-full h-full duration-500 [transform-style:preserve-3d] ${isFlipped ? '[transform:rotateY(180deg)]' : ''}`}>
+                    {/* MẶT TRƯỚC */}
+                    <div className={`absolute inset-0 w-full h-full rounded-[2rem] border-2 shadow-2xl p-7 flex flex-col items-center justify-between text-center [backface-visibility:hidden] ${
+                      currentRating === 'known'
+                        ? darkMode
+                          ? 'bg-slate-900/95 border-emerald-400/50'
+                          : 'bg-white border-emerald-400'
+                        : surfaceCard
+                    }`}>
+                      {/* Watermark số thứ tự thẻ */}
+                      <span className={`pointer-events-none absolute -right-3 -top-6 text-[8rem] font-black tracking-tighter select-none leading-none ${darkMode ? 'text-white/[0.035]' : 'text-slate-900/[0.04]'}`}>
+                        {String(currentOrigIdx + 1).padStart(2, '0')}
+                      </span>
+
+                      <div className="w-full flex items-center justify-between text-[11px] font-extrabold relative z-10">
+                        <span className="px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-500 uppercase tracking-wider">
+                          {fcReverse ? 'Mặt trước • Nghĩa Việt' : 'Mặt trước • Từ vựng'}
+                        </span>
+                        {currentRating && (
+                          <span
+                            className={`px-2.5 py-1 rounded-full uppercase ${
+                              currentRating === 'known'
+                                ? 'bg-emerald-500/20 text-emerald-400'
+                                : currentRating === 'hard'
+                                ? 'bg-amber-500/20 text-amber-400'
+                                : 'bg-rose-500/20 text-rose-400'
+                            }`}
+                          >
+                            {currentRating === 'known' ? '✓ Đã thuộc' : currentRating === 'hard' ? '⚡ Hơi nhớ' : '↻ Cần ôn'}
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="relative z-10 flex flex-col items-center my-auto px-2">
+                        {!fcReverse ? (
+                          <>
+                            <h2 className={`text-3xl sm:text-5xl font-black tracking-tight ${headingText}`}>{currentCard?.word}</h2>
+                            {currentCard?.ipa && (
+                              <p className={`text-sm sm:text-base font-mono font-bold mt-2.5 px-3.5 py-1 rounded-xl border ${darkMode ? 'bg-white/5 border-white/10 text-cyan-300' : 'bg-slate-100 border-slate-200 text-slate-600'}`}>
+                                {currentCard.ipa}
+                              </p>
+                            )}
+                            <div className="flex items-center gap-2 mt-4" onClick={(e) => e.stopPropagation()}>
+                              <button
+                                type="button"
+                                onClick={() => playAudio(currentCard?.word, 'word', 'fc_us', null, 'en-US')}
+                                className={`px-3.5 py-1.5 rounded-xl text-xs font-black border transition cursor-pointer ${
+                                  speakingId === 'fc_us'
+                                    ? 'bg-emerald-500 text-slate-950 border-emerald-400'
+                                    : 'bg-emerald-500/15 border-emerald-400/30 text-emerald-400 hover:bg-emerald-500 hover:text-slate-950'
+                                }`}
+                              >
+                                🇺🇸 US
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => playAudio(currentCard?.word, 'word', 'fc_uk', null, 'en-GB')}
+                                className={`px-3.5 py-1.5 rounded-xl text-xs font-black border transition cursor-pointer ${
+                                  speakingId === 'fc_uk'
+                                    ? 'bg-sky-400 text-slate-950 border-sky-300'
+                                    : 'bg-sky-500/15 border-sky-400/30 text-sky-400 hover:bg-sky-400 hover:text-slate-950'
+                                }`}
+                              >
+                                🇬🇧 UK
+                              </button>
+                            </div>
+                          </>
+                        ) : (
+                          <h2 className="text-2xl sm:text-3xl font-black text-emerald-400 leading-snug">{currentCard?.meaning}</h2>
+                        )}
+                      </div>
+
+                      <span className={`text-[11px] font-bold relative z-10 ${subText}`}>
+                        👆 Chạm vào thẻ hoặc nhấn Space để lật xem đáp án
+                      </span>
+                    </div>
+
+                    {/* MẶT SAU */}
+                    <div className="absolute inset-0 w-full h-full rounded-[2rem] bg-gradient-to-br from-emerald-600 via-teal-600 to-cyan-700 text-white shadow-2xl p-7 flex flex-col items-center justify-between text-center [backface-visibility:hidden] [transform:rotateY(180deg)] border-2 border-emerald-300/40">
+                      <div className="w-full flex items-center justify-between text-[11px] font-extrabold">
+                        <span className="px-2.5 py-1 rounded-full bg-black/20 uppercase tracking-wider">
+                          {fcReverse ? 'Đáp án Tiếng Anh' : 'Nghĩa & Ngữ cảnh TOEIC'}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            playAudio(currentCard?.word, 'word');
+                          }}
+                          className="px-3 py-1 rounded-full bg-white/20 hover:bg-white/30 text-xs font-black cursor-pointer"
+                        >
+                          🔊 Nghe từ
+                        </button>
+                      </div>
+
+                      <div className="my-auto px-2">
+                        {fcReverse ? (
+                          <>
+                            <h3 className="text-3xl sm:text-4xl font-black tracking-tight">{currentCard?.word}</h3>
+                            <p className="text-sm font-mono text-emerald-100 mt-1">{currentCard?.ipa}</p>
+                          </>
+                        ) : (
+                          <h3 className="text-2xl sm:text-3xl font-black px-2 leading-snug">{currentCard?.meaning}</h3>
+                        )}
+
+                        {currentCard?.example && (
+                          <div
+                            onClick={(e) => e.stopPropagation()}
+                            className="mt-4 p-3.5 rounded-2xl bg-black/20 border border-white/15 text-xs sm:text-sm italic leading-relaxed max-w-md mx-auto"
+                          >
+                            &ldquo;{renderHighlightedExample(currentCard.example, currentCard.word, true)}&rdquo;
+                            <button
+                              type="button"
+                              onClick={() => playAudio(currentCard.example, 'example')}
+                              className="mt-2 mx-auto block px-3 py-1 rounded-lg bg-white/15 hover:bg-white/25 not-italic font-extrabold text-[11px] cursor-pointer"
+                            >
+                              💬 Nghe cả câu ví dụ
+                            </button>
+                          </div>
+                        )}
+                      </div>
+
+                      <span className="text-[11px] font-bold text-emerald-100/90">
+                        Đánh giá mức độ ghi nhớ của bạn ở bên dưới 👇
+                      </span>
+                    </div>
                   </div>
                 </div>
               </div>
-              <div className="flex items-center justify-between w-full gap-4 mt-2">
-                {currentIndex > 0 && (
-                  <button
-                    onClick={() => goToFlashcard(currentIndex - 1)}
-                    className={`flex-1 border font-bold text-xs p-4 rounded-2xl shadow-sm transition cursor-pointer ${
-                      darkMode ? 'bg-white/5 border-white/10 text-slate-200 hover:bg-white/10' : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
-                    }`}
-                  >
-                    ← Từ trước
-                  </button>
-                )}
+
+              {/* BỘ 3 NÚT PHÂN LOẠI TRÍ NHỚ (SPACED REPETITION CONTROLS) */}
+              <div className="grid grid-cols-3 gap-3">
                 <button
-                  onClick={() => {
-                    if (currentIndex < words.length - 1) goToFlashcard(currentIndex + 1);
-                    else handleFinishSession();
-                  }}
-                  className="flex-1 bg-gradient-to-r from-emerald-500 to-teal-500 hover:brightness-110 text-slate-950 font-black text-xs p-4 rounded-2xl shadow-md transition-all cursor-pointer"
+                  onClick={() => handleRateFlashcard('again')}
+                  className={`p-3.5 rounded-2xl border-2 font-black text-xs flex flex-col items-center gap-1 transition active:scale-95 cursor-pointer ${
+                    darkMode
+                      ? 'bg-rose-500/15 border-rose-400/40 text-rose-300 hover:bg-rose-500 hover:text-white'
+                      : 'bg-rose-50 border-rose-200 text-rose-700 hover:bg-rose-500 hover:text-white'
+                  }`}
                 >
-                  {currentIndex < words.length - 1 ? 'Từ tiếp theo →' : 'Hoàn thành bài tập 🎉'}
+                  <span className="text-base">🔴</span>
+                  <span>Chưa nhớ (1)</span>
+                  <span className="text-[10px] font-semibold opacity-75">Lặp lại sau</span>
+                </button>
+
+                <button
+                  onClick={() => handleRateFlashcard('hard')}
+                  className={`p-3.5 rounded-2xl border-2 font-black text-xs flex flex-col items-center gap-1 transition active:scale-95 cursor-pointer ${
+                    darkMode
+                      ? 'bg-amber-500/15 border-amber-400/40 text-amber-300 hover:bg-amber-500 hover:text-slate-950'
+                      : 'bg-amber-50 border-amber-200 text-amber-700 hover:bg-amber-500 hover:text-white'
+                  }`}
+                >
+                  <span className="text-base">🟡</span>
+                  <span>Hơi nhớ (2)</span>
+                  <span className="text-[10px] font-semibold opacity-75">Đánh dấu vàng</span>
+                </button>
+
+                <button
+                  onClick={() => handleRateFlashcard('known')}
+                  className="p-3.5 rounded-2xl border-2 border-emerald-400/50 bg-gradient-to-br from-emerald-500 to-teal-500 text-slate-950 font-black text-xs flex flex-col items-center gap-1 shadow-lg shadow-emerald-500/20 hover:brightness-110 transition active:scale-95 cursor-pointer"
+                >
+                  <span className="text-base">🟢</span>
+                  <span>Đã thuộc (3)</span>
+                  <span className="text-[10px] font-bold opacity-80">+1 Combo</span>
                 </button>
               </div>
             </div>
@@ -1395,7 +1795,7 @@ function VocabularyContent() {
           {renderFloatingTopBar(`Spotlight Studio • ${masteredCount}/${words.length} đã thuộc`)}
 
           <main className="relative z-10 flex-1 max-w-5xl w-full mx-auto p-4 md:p-6 mt-1 flex flex-col gap-5">
-            {/* THANH CÔNG CỤ TRÊN CÙNG: TIẾN ĐỘ + CHE NGHĨA + AUTO-PLAY + CHUYỂN CHẾ ĐỘ XEM */}
+            {/* THANH CÔNG CỤ TRÊN CÙNG */}
             <div className={`rounded-3xl border p-4 sm:p-5 shadow-lg flex flex-wrap items-center justify-between gap-4 ${surfaceCard}`}>
               <div className="flex items-center gap-3 min-w-[210px]">
                 <div className="w-11 h-11 rounded-2xl bg-emerald-500/15 border border-emerald-400/30 flex items-center justify-center text-xl shrink-0">
@@ -1480,20 +1880,14 @@ function VocabularyContent() {
                       : surfaceCard
                   }`}
                 >
-                  {/* Watermark số thứ tự lớn */}
                   <span
                     className={`pointer-events-none absolute -right-4 -top-8 text-[9rem] font-black tracking-tighter select-none leading-none ${
-                      isCurrentMastered
-                        ? 'text-emerald-400/[0.08]'
-                        : darkMode
-                        ? 'text-white/[0.035]'
-                        : 'text-slate-900/[0.04]'
+                      isCurrentMastered ? 'text-emerald-400/[0.08]' : darkMode ? 'text-white/[0.035]' : 'text-slate-900/[0.04]'
                     }`}
                   >
                     {String(stageIndex + 1).padStart(2, '0')}
                   </span>
 
-                  {/* Thanh đỉnh sân khấu */}
                   <div className="relative z-10 flex flex-wrap items-center justify-between gap-2 mb-6">
                     <div className="flex items-center gap-2">
                       <span className="text-xs font-black uppercase tracking-widest px-3 py-1 rounded-full bg-emerald-500/15 text-emerald-500 border border-emerald-400/30">
@@ -1514,19 +1908,14 @@ function VocabularyContent() {
                     </span>
                   </div>
 
-                  {/* Trung tâm Sân Khấu: Từ vựng + Phiên âm + Loa Anh/Mỹ */}
                   <div className="relative z-10 flex flex-col items-center text-center my-2">
-                    <h1 className={`text-4xl sm:text-5xl md:text-6xl font-black tracking-tight ${headingText}`}>
-                      {activeWord.word}
-                    </h1>
+                    <h1 className={`text-4xl sm:text-5xl md:text-6xl font-black tracking-tight ${headingText}`}>{activeWord.word}</h1>
 
                     <div className="flex flex-wrap items-center justify-center gap-2.5 mt-4">
                       {activeWord.ipa && (
                         <span
                           className={`text-sm sm:text-base font-mono font-bold px-4 py-1.5 rounded-2xl border ${
-                            darkMode
-                              ? 'bg-white/5 border-white/10 text-cyan-300'
-                              : 'bg-slate-100 border-slate-200 text-slate-600'
+                            darkMode ? 'bg-white/5 border-white/10 text-cyan-300' : 'bg-slate-100 border-slate-200 text-slate-600'
                           }`}
                         >
                           {activeWord.ipa}
@@ -1562,20 +1951,13 @@ function VocabularyContent() {
                       </button>
                     </div>
 
-                    {/* Nghĩa tiếng Việt (Hỗ trợ che mờ tự ôn) */}
                     <div
                       onClick={() => blurMeanings && setStageRevealed(!stageRevealed)}
-                      className={`mt-6 px-6 py-3.5 rounded-2xl border max-w-xl w-full transition ${
-                        blurMeanings ? 'cursor-pointer' : ''
-                      } ${
-                        darkMode
-                          ? 'bg-white/5 border-white/10'
-                          : 'bg-slate-50 border-slate-200/80'
+                      className={`mt-6 px-6 py-3.5 rounded-2xl border max-w-xl w-full transition ${blurMeanings ? 'cursor-pointer' : ''} ${
+                        darkMode ? 'bg-white/5 border-white/10' : 'bg-slate-50 border-slate-200/80'
                       }`}
                     >
-                      <span className="text-[10px] font-black uppercase tracking-widest text-emerald-500 block mb-1">
-                        Nghĩa tiếng Việt
-                      </span>
+                      <span className="text-[10px] font-black uppercase tracking-widest text-emerald-500 block mb-1">Nghĩa tiếng Việt</span>
                       <p
                         className={`text-xl sm:text-2xl font-black text-emerald-400 transition-all duration-200 ${
                           isMeaningHidden ? 'blur-md select-none opacity-50' : ''
@@ -1583,20 +1965,13 @@ function VocabularyContent() {
                       >
                         {activeWord.meaning}
                       </p>
-                      {isMeaningHidden && (
-                        <span className="text-[11px] font-bold text-amber-400 mt-1 block">
-                          (Bấm vào khung này để mở nghĩa)
-                        </span>
-                      )}
+                      {isMeaningHidden && <span className="text-[11px] font-bold text-amber-400 mt-1 block">(Bấm vào khung này để mở nghĩa)</span>}
                     </div>
 
-                    {/* Khung Câu Ví Dụ Tô Sáng Từ Khóa + Nút Nghe Cả Câu */}
                     {activeWord.example && (
                       <div
                         className={`mt-4 p-4 sm:p-5 rounded-2xl border max-w-2xl w-full flex flex-col sm:flex-row items-center justify-between gap-3 text-left ${
-                          darkMode
-                            ? 'bg-slate-950/75 border-white/10 text-slate-200'
-                            : 'bg-white border-slate-200 text-slate-700'
+                          darkMode ? 'bg-slate-950/75 border-white/10 text-slate-200' : 'bg-white border-slate-200 text-slate-700'
                         }`}
                       >
                         <p className="text-xs sm:text-sm italic leading-relaxed">
@@ -1618,7 +1993,6 @@ function VocabularyContent() {
                     )}
                   </div>
 
-                  {/* Thanh điều hướng 3 nút lớn dưới Sân Khấu */}
                   <div className={`relative z-10 mt-8 pt-5 border-t flex flex-wrap items-center justify-between gap-3 ${darkMode ? 'border-white/10' : 'border-slate-100'}`}>
                     <button
                       onClick={() => {
@@ -1626,9 +2000,7 @@ function VocabularyContent() {
                         setStageIndex((prev) => (prev - 1 >= 0 ? prev - 1 : words.length - 1));
                       }}
                       className={`px-5 py-3.5 rounded-2xl font-extrabold text-xs border transition cursor-pointer ${
-                        darkMode
-                          ? 'bg-white/5 border-white/10 text-slate-200 hover:bg-white/15'
-                          : 'bg-slate-100 border-slate-200 text-slate-700 hover:bg-slate-200'
+                        darkMode ? 'bg-white/5 border-white/10 text-slate-200 hover:bg-white/15' : 'bg-slate-100 border-slate-200 text-slate-700 hover:bg-slate-200'
                       }`}
                     >
                       ← Từ trước
@@ -1661,9 +2033,7 @@ function VocabularyContent() {
                         setStageIndex((prev) => (prev + 1 < words.length ? prev + 1 : 0));
                       }}
                       className={`px-5 py-3.5 rounded-2xl font-extrabold text-xs border transition cursor-pointer ${
-                        darkMode
-                          ? 'bg-white/5 border-white/10 text-slate-200 hover:bg-white/15'
-                          : 'bg-slate-100 border-slate-200 text-slate-700 hover:bg-slate-200'
+                        darkMode ? 'bg-white/5 border-white/10 text-slate-200 hover:bg-white/15' : 'bg-slate-100 border-slate-200 text-slate-700 hover:bg-slate-200'
                       }`}
                     >
                       Từ sau →
@@ -1671,15 +2041,13 @@ function VocabularyContent() {
                   </div>
                 </div>
 
-                {/* 2. DẢI BĂNG CHUYỀN TỪ VỰNG (DECK CAROUSEL NAVIGATOR) */}
+                {/* 2. DẢI BĂNG CHUYỀN TỪ VỰNG */}
                 <div className={`rounded-3xl border p-4 sm:p-5 shadow-md ${surfaceCard}`}>
                   <div className="flex items-center justify-between mb-3">
                     <span className={`text-xs font-black uppercase tracking-wider ${headingText}`}>
                       🧭 Dải Từ Vựng Trong Chủ Đề (Bấm để nhảy nhanh)
                     </span>
-                    <span className={`text-[11px] font-bold ${subText}`}>
-                      Màu xanh = Đã thuộc
-                    </span>
+                    <span className={`text-[11px] font-bold ${subText}`}>Màu xanh = Đã thuộc</span>
                   </div>
 
                   <div className="flex flex-wrap gap-2 max-h-44 overflow-y-auto pr-1">
@@ -1778,12 +2146,8 @@ function VocabularyContent() {
             {/* THANH HOÀN THÀNH & CHUYỂN SANG LUYỆN GAME */}
             <div className={`rounded-3xl border p-5 flex flex-col sm:flex-row items-center justify-between gap-4 shadow-md mb-8 ${surfaceCard}`}>
               <div className="text-center sm:text-left">
-                <h3 className={`text-base font-black ${headingText}`}>
-                  Sẵn sàng thử thách trí nhớ với {topic.title}?
-                </h3>
-                <p className={`text-xs mt-0.5 ${subText}`}>
-                  Lưu tiến độ hoàn thành (+50 XP) hoặc chuyển thẳng sang luyện Flashcards & Trắc nghiệm!
-                </p>
+                <h3 className={`text-base font-black ${headingText}`}>Sẵn sàng thử thách trí nhớ với {topic.title}?</h3>
+                <p className={`text-xs mt-0.5 ${subText}`}>Lưu tiến độ hoàn thành (+50 XP) hoặc chuyển thẳng sang luyện Flashcards & Trắc nghiệm!</p>
               </div>
 
               <div className="flex flex-wrap gap-2.5 justify-center">
