@@ -113,7 +113,7 @@ function renderHighlightedExample(sentence, targetWord, onLightBg = false) {
     part.toLowerCase().startsWith(targetWord.toLowerCase()) ? (
       <span
         key={i}
-        className={`font-black underline decoration-2 underline-offset-4 px-1 rounded ${
+        className={`font-black underline decoration-2 underline-offset-4 px-1.5 py-0.5 rounded ${
           onLightBg
             ? 'text-amber-200 decoration-amber-200/70 bg-black/20'
             : 'text-emerald-400 decoration-emerald-400/50 bg-emerald-500/15'
@@ -153,16 +153,28 @@ function VocabularyContent() {
   const [isAutoPlaying, setIsAutoPlaying] = useState(false);
   const autoPlayAbortRef = useRef(false);
 
-  // States nâng cao cho chế độ Flashcards (Smart 3D Stacked Deck)
-  const [fcDeck, setFcDeck] = useState([]); // Mảng các index gốc trong `words` theo thứ tự luyện
-  const [fcPos, setFcPos] = useState(0); // Vị trí hiện tại trong `fcDeck`
-  const [fcRatings, setFcRatings] = useState({}); // { [origIdx]: 'again' | 'hard' | 'known' }
+  // States cho Smart Flashcards 3D
+  const [fcDeck, setFcDeck] = useState([]);
+  const [fcPos, setFcPos] = useState(0);
+  const [fcRatings, setFcRatings] = useState({});
   const [fcCombo, setFcCombo] = useState(0);
   const [fcMaxCombo, setFcMaxCombo] = useState(0);
-  const [fcReverse, setFcReverse] = useState(false); // false: Anh -> Việt, true: Việt -> Anh
-  const [fcSwipeDir, setFcSwipeDir] = useState(null); // 'left' | 'right' | null
+  const [fcReverse, setFcReverse] = useState(false);
+  const [fcSwipeDir, setFcSwipeDir] = useState(null);
 
-  // States cho các chế độ luyện tập & minigames khác
+  // States nâng cao cho Quiz Arena (mode === 'quiz')
+  const [quizQuestions, setQuizQuestions] = useState([]);
+  const [selectedOption, setSelectedOption] = useState(null);
+  const [quizChecked, setQuizChecked] = useState(false);
+  const [quizScore, setQuizScore] = useState(0);
+  const [quizResults, setQuizResults] = useState({}); // { [qIdx]: { selected, isCorrect } }
+  const [quizCombo, setQuizCombo] = useState(0);
+  const [quizXp, setQuizXp] = useState(0);
+  const [eliminatedOptions, setEliminatedOptions] = useState([]);
+  const [fiftyFiftyLeft, setFiftyFiftyLeft] = useState(2);
+  const [audioHintLeft, setAudioHintLeft] = useState(2);
+
+  // States cho các chế độ khác
   const [currentIndex, setCurrentIndex] = useState(0);
   const [isFlipped, setIsFlipped] = useState(false);
 
@@ -178,11 +190,6 @@ function VocabularyContent() {
   const [listenChecked, setListenChecked] = useState(false);
   const [listenResult, setListenResult] = useState(null);
   const [voiceAccent, setVoiceAccent] = useState('en-US');
-
-  const [quizQuestions, setQuizQuestions] = useState([]);
-  const [selectedOption, setSelectedOption] = useState(null);
-  const [quizChecked, setQuizChecked] = useState(false);
-  const [quizScore, setQuizScore] = useState(0);
 
   const [typerInput, setTyperInput] = useState('');
   const [typerScore, setTyperScore] = useState(0);
@@ -264,6 +271,12 @@ function VocabularyContent() {
         setSelectedOption(null);
         setQuizChecked(false);
         setQuizScore(0);
+        setQuizResults({});
+        setQuizCombo(0);
+        setQuizXp(0);
+        setEliminatedOptions([]);
+        setFiftyFiftyLeft(2);
+        setAudioHintLeft(2);
         setTyperInput('');
         setTyperScore(0);
         setTimeLeft(15);
@@ -332,16 +345,20 @@ function VocabularyContent() {
 
         if (mode === 'quiz') {
           const generatedQuestions = randomizedPool.map((item) => {
-            const distractors = parsedData.filter((w) => w.word !== item.word).map((w) => w.word);
+            const distractors = parsedData.filter((w) => w.word !== item.word);
             const randomDistractors = shuffleArray(distractors).slice(0, 3);
-            const options = shuffleArray([item.word, ...randomDistractors]);
+            const optionObjects = shuffleArray([
+              { word: item.word, meaning: item.meaning, ipa: item.ipa },
+              ...randomDistractors.map((d) => ({ word: d.word, meaning: d.meaning, ipa: d.ipa })),
+            ]);
+            const escaped = item.word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
             return {
               correctAnswer: item.word,
               ipa: item.ipa,
               meaning: item.meaning,
               example: item.example,
-              maskedSentence: item.example.replace(new RegExp(`\\b${item.word}\\b`, 'gi'), '_____'),
-              options: options,
+              maskedSentence: item.example.replace(new RegExp(`\\b${escaped}\\w*\\b`, 'gi'), '_____'),
+              options: optionObjects,
             };
           });
           setQuizQuestions(generatedQuestions);
@@ -391,7 +408,7 @@ function VocabularyContent() {
     return () => window.removeEventListener('keydown', handleKey);
   }, [mode, learnViewMode, words, stageIndex, masteredWords]);
 
-  // Phím tắt bàn phím cho Flashcards 3D (Space lật, 1 Chưa nhớ, 2 Hơi nhớ, 3 Đã thuộc)
+  // Phím tắt bàn phím cho Flashcards 3D
   useEffect(() => {
     if (mode !== 'flashcard' || fcDeck.length === 0 || showCompleteModal) return;
 
@@ -422,6 +439,38 @@ function VocabularyContent() {
     window.addEventListener('keydown', handleFcKey);
     return () => window.removeEventListener('keydown', handleFcKey);
   }, [mode, fcDeck, fcPos, showCompleteModal, fcRatings, fcCombo]);
+
+  // Phím tắt bàn phím cho Quiz Arena (1-4 / A-D để chọn đáp án, Enter / ArrowRight qua câu tiếp)
+  useEffect(() => {
+    if (mode !== 'quiz' || quizQuestions.length === 0 || showCompleteModal) return;
+
+    const handleQuizKey = (e) => {
+      if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+      const q = quizQuestions[currentIndex];
+      if (!q) return;
+
+      const keyUpper = e.key.toUpperCase();
+      const mapIdx = { '1': 0, A: 0, '2': 1, B: 1, '3': 2, C: 2, '4': 3, D: 3 };
+
+      if (!quizChecked && mapIdx[keyUpper] !== undefined) {
+        const chosen = q.options[mapIdx[keyUpper]];
+        if (chosen && !eliminatedOptions.includes(chosen.word)) {
+          e.preventDefault();
+          handleInstantQuizSelect(chosen.word);
+        }
+      } else if (quizChecked && (e.key === 'Enter' || e.key === 'ArrowRight')) {
+        e.preventDefault();
+        if (currentIndex < quizQuestions.length - 1) {
+          goToQuiz(currentIndex + 1);
+        } else {
+          handleFinishSession(quizScore);
+        }
+      }
+    };
+
+    window.addEventListener('keydown', handleQuizKey);
+    return () => window.removeEventListener('keydown', handleQuizKey);
+  }, [mode, quizQuestions, currentIndex, quizChecked, eliminatedOptions, showCompleteModal, quizScore]);
 
   useEffect(() => {
     async function saveProgress() {
@@ -608,14 +657,13 @@ function VocabularyContent() {
     });
   };
 
-  // --- CÁC HÀM ĐIỀU KHIỂN FLASHCARDS 3D STACKED DECK ---
+  // --- CÁC HÀM ĐIỀU KHIỂN FLASHCARDS 3D ---
   const handleRateFlashcard = (rating) => {
     if (fcDeck.length === 0) return;
     const origIdx = fcDeck[fcPos];
     const updatedRatings = { ...fcRatings, [origIdx]: rating };
     setFcRatings(updatedRatings);
 
-    // Đồng bộ luôn từ đã thuộc với trạng thái chung của chủ đề
     const wordObj = words[origIdx];
     if (wordObj && rating === 'known' && !masteredWords[wordObj.word]) {
       toggleMasteredWord(wordObj.word);
@@ -635,7 +683,6 @@ function VocabularyContent() {
       setFcSwipeDir(null);
       setIsFlipped(false);
 
-      // Nếu "Chưa nhớ" (again), đẩy thẻ đó xuống cuối hàng đợi để ôn lặp lại
       let nextDeck = [...fcDeck];
       if (rating === 'again') {
         nextDeck.push(origIdx);
@@ -660,13 +707,78 @@ function VocabularyContent() {
   };
 
   const handleReviewUnlearnedFlashcards = () => {
-    const unlearnedIndices = words
-      .map((_, i) => i)
-      .filter((i) => fcRatings[i] !== 'known');
+    const unlearnedIndices = words.map((_, i) => i).filter((i) => fcRatings[i] !== 'known');
     if (unlearnedIndices.length === 0) return;
     setFcDeck(shuffleArray(unlearnedIndices));
     setFcPos(0);
     setIsFlipped(false);
+  };
+
+  // --- CÁC HÀM ĐIỀU KHIỂN QUIZ ARENA ---
+  const handleInstantQuizSelect = (chosenWord) => {
+    if (quizChecked) return;
+    const currentQ = quizQuestions[currentIndex];
+    if (!currentQ) return;
+
+    const isRight = chosenWord === currentQ.correctAnswer;
+    setSelectedOption(chosenWord);
+    setQuizChecked(true);
+
+    setQuizResults((prev) => ({
+      ...prev,
+      [currentIndex]: { selected: chosenWord, isCorrect: isRight },
+    }));
+
+    if (isRight) {
+      const nextCombo = quizCombo + 1;
+      const multiplier = nextCombo >= 5 ? 3 : nextCombo >= 3 ? 2 : 1;
+      setQuizScore((p) => p + 1);
+      setQuizCombo(nextCombo);
+      setQuizXp((p) => p + 15 * multiplier);
+    } else {
+      setQuizCombo(0);
+    }
+
+    // Tự động đọc câu hoàn chỉnh để học sinh ngấm ngữ điệu
+    if (currentQ.example && currentQ.example !== 'Chưa có câu ví dụ minh họa.') {
+      playAudio(currentQ.example, 'example', 'quiz_sentence');
+    } else {
+      playAudio(currentQ.correctAnswer, 'word', 'quiz_sentence');
+    }
+  };
+
+  const handleUseFiftyFifty = () => {
+    if (fiftyFiftyLeft <= 0 || quizChecked) return;
+    const currentQ = quizQuestions[currentIndex];
+    if (!currentQ) return;
+
+    const wrongWords = currentQ.options
+      .filter((opt) => opt.word !== currentQ.correctAnswer)
+      .map((opt) => opt.word);
+    const twoToRemove = shuffleArray(wrongWords).slice(0, 2);
+    setEliminatedOptions(twoToRemove);
+    setFiftyFiftyLeft((p) => p - 1);
+  };
+
+  const handleUseAudioHint = () => {
+    if (audioHintLeft <= 0) return;
+    const currentQ = quizQuestions[currentIndex];
+    if (!currentQ) return;
+    playAudio(currentQ.correctAnswer, 'word', 'quiz_hint');
+    setAudioHintLeft((p) => p - 1);
+  };
+
+  const handleReviewWrongQuiz = () => {
+    const wrongQuestions = quizQuestions.filter((_, idx) => quizResults[idx] && !quizResults[idx].isCorrect);
+    if (wrongQuestions.length === 0) return;
+    setQuizQuestions(shuffleArray(wrongQuestions));
+    setCurrentIndex(0);
+    setSelectedOption(null);
+    setQuizChecked(false);
+    setQuizResults({});
+    setQuizScore(0);
+    setQuizCombo(0);
+    setEliminatedOptions([]);
   };
 
   const handleFinishSession = async (finalScore = null) => {
@@ -702,8 +814,15 @@ function VocabularyContent() {
 
   const goToQuiz = (idx) => {
     setCurrentIndex(idx);
-    setSelectedOption(null);
-    setQuizChecked(false);
+    const prevRes = quizResults[idx];
+    if (prevRes) {
+      setSelectedOption(prevRes.selected);
+      setQuizChecked(true);
+    } else {
+      setSelectedOption(null);
+      setQuizChecked(false);
+    }
+    setEliminatedOptions([]);
   };
 
   const goToMatchRound = (roundIdx) => {
@@ -718,12 +837,6 @@ function VocabularyContent() {
     const correctAnswer = shuffledPool[currentIndex]?.word.toLowerCase().trim();
     setListenChecked(true);
     setListenResult(userAnswer.toLowerCase().trim() === correctAnswer ? 'correct' : 'wrong');
-  };
-
-  const handleCheckQuizAnswer = () => {
-    if (!selectedOption || quizChecked) return;
-    setQuizChecked(true);
-    if (selectedOption === quizQuestions[currentIndex].correctAnswer) setQuizScore((p) => p + 1);
   };
 
   const handleTyperInputChange = (e) => {
@@ -960,7 +1073,6 @@ function VocabularyContent() {
 
       return (
         <div className={`${roboto.className} min-h-screen flex flex-col antialiased relative overflow-x-hidden transition-colors duration-500 ${darkMode ? 'bg-[#060b14] text-slate-100' : 'bg-[#f4f7f9] text-slate-900'}`}>
-          {/* LỚP NỀN LƯỚI TỌA ĐỘ & CỰC QUANG */}
           <div className="fixed inset-0 pointer-events-none z-0 overflow-hidden">
             <div
               className={`absolute inset-0 bg-[size:36px_36px] ${
@@ -976,12 +1088,9 @@ function VocabularyContent() {
           {renderFloatingTopBar(`Smart Flashcards • Thẻ ${fcPos + 1}/${fcDeck.length}`)}
 
           <div className="flex-1 flex flex-col lg:flex-row p-4 md:p-6 max-w-6xl w-full mx-auto gap-6 items-start justify-center mt-2 relative z-10">
-            {/* CỘT TRÁI: BẢNG ĐIỀU KHIỂN TRẠNG THÁI & THỐNG KÊ TRÍ NHỚ */}
             <div className={`w-full lg:w-80 p-5 rounded-3xl border shadow-xl h-fit flex flex-col gap-4 ${surfaceCard}`}>
               <div className="flex items-center justify-between">
-                <h3 className="font-black uppercase text-xs tracking-wider text-emerald-500">
-                  🧭 Bản Đồ Bộ Bài ({words.length})
-                </h3>
+                <h3 className="font-black uppercase text-xs tracking-wider text-emerald-500">🧭 Bản Đồ Bộ Bài ({words.length})</h3>
                 {fcCombo >= 2 && (
                   <span className="text-[11px] font-black px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-400 border border-amber-400/40 animate-pulse">
                     🔥 Combo x{fcCombo}
@@ -989,7 +1098,6 @@ function VocabularyContent() {
                 )}
               </div>
 
-              {/* 3 Chỉ số phân loại nhanh */}
               <div className="grid grid-cols-3 gap-2 text-center">
                 <div className={`p-2 rounded-2xl border ${darkMode ? 'bg-emerald-500/10 border-emerald-400/30' : 'bg-emerald-50 border-emerald-200'}`}>
                   <div className="text-sm font-black text-emerald-400">{knownCount}</div>
@@ -1005,7 +1113,6 @@ function VocabularyContent() {
                 </div>
               </div>
 
-              {/* Lưới các ô số tô màu theo trạng thái */}
               <div className="grid grid-cols-5 gap-2 max-h-64 overflow-y-auto pr-1">
                 {words.map((w, origIdx) => {
                   const rating = fcRatings[origIdx];
@@ -1015,13 +1122,9 @@ function VocabularyContent() {
                     ? 'bg-white/5 text-slate-300 border-white/10 hover:bg-white/15'
                     : 'bg-slate-100 text-slate-600 border-slate-200 hover:bg-slate-200';
 
-                  if (rating === 'known') {
-                    tileCls = 'bg-emerald-500/20 text-emerald-400 border-emerald-400/40';
-                  } else if (rating === 'hard') {
-                    tileCls = 'bg-amber-500/20 text-amber-400 border-amber-400/40';
-                  } else if (rating === 'again') {
-                    tileCls = 'bg-rose-500/20 text-rose-400 border-rose-400/40';
-                  }
+                  if (rating === 'known') tileCls = 'bg-emerald-500/20 text-emerald-400 border-emerald-400/40';
+                  else if (rating === 'hard') tileCls = 'bg-amber-500/20 text-amber-400 border-amber-400/40';
+                  else if (rating === 'again') tileCls = 'bg-rose-500/20 text-rose-400 border-rose-400/40';
 
                   if (isCurrent) {
                     tileCls = 'bg-gradient-to-br from-emerald-400 to-teal-500 text-slate-950 border-emerald-300 shadow-md scale-105 font-black';
@@ -1050,7 +1153,6 @@ function VocabularyContent() {
                 })}
               </div>
 
-              {/* Các công cụ điều khiển bộ thẻ */}
               <div className={`pt-3 border-t flex flex-col gap-2 ${darkMode ? 'border-white/10' : 'border-slate-100'}`}>
                 <div className="grid grid-cols-2 gap-2">
                   <button
@@ -1092,9 +1194,7 @@ function VocabularyContent() {
               </div>
             </div>
 
-            {/* CỘT PHẢI: CHỒNG BÀI 3D TƯƠNG TÁC + BỘ NÚT PHÂN LOẠI TRÍ NHỚ */}
             <div className="flex-1 w-full max-w-xl flex flex-col gap-5">
-              {/* Thanh tiến độ phiên lật thẻ */}
               <div className={`px-4 py-3 rounded-2xl border flex items-center justify-between gap-4 ${surfaceCard}`}>
                 <div className="flex items-center gap-2 text-xs font-extrabold">
                   <span className="text-emerald-500">Tiến trình phiên:</span>
@@ -1114,22 +1214,18 @@ function VocabularyContent() {
                 </span>
               </div>
 
-              {/* CHỒNG BÀI 3D (3D STACKED CARD DECK) */}
               <div className="relative pt-3 pb-2">
-                {/* Lớp thẻ nền thứ 3 (sâu nhất) */}
                 <div
                   className={`absolute inset-x-8 top-0 h-80 rounded-[2rem] border transition-all duration-300 ${
                     darkMode ? 'bg-slate-900/40 border-white/5' : 'bg-white/50 border-slate-200/60'
                   } scale-[0.92] -translate-y-2 pointer-events-none`}
                 />
-                {/* Lớp thẻ nền thứ 2 */}
                 <div
                   className={`absolute inset-x-4 top-1.5 h-80 rounded-[2rem] border transition-all duration-300 ${
                     darkMode ? 'bg-slate-900/65 border-white/10' : 'bg-white/75 border-slate-200/80'
                   } scale-[0.96] -translate-y-1 pointer-events-none`}
                 />
 
-                {/* THẺ CHÍNH PHÍA TRƯỚC (LẬT 3D 180 ĐỘ) */}
                 <div
                   onClick={() => setIsFlipped(!isFlipped)}
                   style={{
@@ -1144,15 +1240,15 @@ function VocabularyContent() {
                   className="relative w-full h-80 sm:h-[340px] cursor-pointer [perspective:1100px] select-none transition-all duration-200"
                 >
                   <div className={`relative w-full h-full duration-500 [transform-style:preserve-3d] ${isFlipped ? '[transform:rotateY(180deg)]' : ''}`}>
-                    {/* MẶT TRƯỚC */}
-                    <div className={`absolute inset-0 w-full h-full rounded-[2rem] border-2 shadow-2xl p-7 flex flex-col items-center justify-between text-center [backface-visibility:hidden] ${
-                      currentRating === 'known'
-                        ? darkMode
-                          ? 'bg-slate-900/95 border-emerald-400/50'
-                          : 'bg-white border-emerald-400'
-                        : surfaceCard
-                    }`}>
-                      {/* Watermark số thứ tự thẻ */}
+                    <div
+                      className={`absolute inset-0 w-full h-full rounded-[2rem] border-2 shadow-2xl p-7 flex flex-col items-center justify-between text-center [backface-visibility:hidden] ${
+                        currentRating === 'known'
+                          ? darkMode
+                            ? 'bg-slate-900/95 border-emerald-400/50'
+                            : 'bg-white border-emerald-400'
+                          : surfaceCard
+                      }`}
+                    >
                       <span className={`pointer-events-none absolute -right-3 -top-6 text-[8rem] font-black tracking-tighter select-none leading-none ${darkMode ? 'text-white/[0.035]' : 'text-slate-900/[0.04]'}`}>
                         {String(currentOrigIdx + 1).padStart(2, '0')}
                       </span>
@@ -1215,12 +1311,9 @@ function VocabularyContent() {
                         )}
                       </div>
 
-                      <span className={`text-[11px] font-bold relative z-10 ${subText}`}>
-                        👆 Chạm vào thẻ hoặc nhấn Space để lật xem đáp án
-                      </span>
+                      <span className={`text-[11px] font-bold relative z-10 ${subText}`}>👆 Chạm vào thẻ hoặc nhấn Space để lật xem đáp án</span>
                     </div>
 
-                    {/* MẶT SAU */}
                     <div className="absolute inset-0 w-full h-full rounded-[2rem] bg-gradient-to-br from-emerald-600 via-teal-600 to-cyan-700 text-white shadow-2xl p-7 flex flex-col items-center justify-between text-center [backface-visibility:hidden] [transform:rotateY(180deg)] border-2 border-emerald-300/40">
                       <div className="w-full flex items-center justify-between text-[11px] font-extrabold">
                         <span className="px-2.5 py-1 rounded-full bg-black/20 uppercase tracking-wider">
@@ -1265,15 +1358,12 @@ function VocabularyContent() {
                         )}
                       </div>
 
-                      <span className="text-[11px] font-bold text-emerald-100/90">
-                        Đánh giá mức độ ghi nhớ của bạn ở bên dưới 👇
-                      </span>
+                      <span className="text-[11px] font-bold text-emerald-100/90">Đánh giá mức độ ghi nhớ của bạn ở bên dưới 👇</span>
                     </div>
                   </div>
                 </div>
               </div>
 
-              {/* BỘ 3 NÚT PHÂN LOẠI TRÍ NHỚ (SPACED REPETITION CONTROLS) */}
               <div className="grid grid-cols-3 gap-3">
                 <button
                   onClick={() => handleRateFlashcard('again')}
@@ -1418,89 +1508,270 @@ function VocabularyContent() {
     case 'quiz': {
       if (quizQuestions.length === 0) return null;
       const currentQuestion = quizQuestions[currentIndex];
+      const letters = ['A', 'B', 'C', 'D'];
+      const wrongCount = Object.values(quizResults).filter((r) => !r.isCorrect).length;
+      const multiplier = quizCombo >= 5 ? 3 : quizCombo >= 3 ? 2 : 1;
+
       return (
-        <div className={`${roboto.className} min-h-screen flex flex-col antialiased relative overflow-x-hidden ${darkMode ? 'bg-[#060b14] text-slate-100' : 'bg-[#f4f7f9] text-slate-900'}`}>
-          {renderFloatingTopBar(`Trắc nghiệm • Điểm: ${quizScore}/${quizQuestions.length}`)}
+        <div className={`${roboto.className} min-h-screen flex flex-col antialiased relative overflow-x-hidden transition-colors duration-500 ${darkMode ? 'bg-[#060b14] text-slate-100' : 'bg-[#f4f7f9] text-slate-900'}`}>
+          {/* LỚP NỀN LƯỚI TỌA ĐỘ & CỰC QUANG */}
+          <div className="fixed inset-0 pointer-events-none z-0 overflow-hidden">
+            <div
+              className={`absolute inset-0 bg-[size:36px_36px] ${
+                darkMode
+                  ? 'bg-[linear-gradient(to_right,rgba(255,255,255,0.035)_1px,transparent_1px),linear-gradient(to_bottom,rgba(255,255,255,0.035)_1px,transparent_1px)]'
+                  : 'bg-[linear-gradient(to_right,rgba(15,23,42,0.045)_1px,transparent_1px),linear-gradient(to_bottom,rgba(15,23,42,0.045)_1px,transparent_1px)]'
+              }`}
+            />
+            <div className="absolute -top-24 left-1/4 w-[420px] h-[420px] rounded-full blur-3xl bg-amber-400/15" />
+            <div className="absolute bottom-0 right-10 w-[440px] h-[440px] rounded-full blur-3xl bg-emerald-400/15" />
+          </div>
 
-          <div className="flex-1 flex flex-col lg:flex-row p-4 max-w-6xl w-full mx-auto gap-8 items-start justify-center mt-6 relative z-10">
-            <div className={`w-full lg:w-80 p-6 rounded-3xl border shadow-xl h-fit ${surfaceCard}`}>
-              <h3 className="font-black mb-4 uppercase text-xs tracking-wider text-center text-emerald-500">Bảng câu hỏi</h3>
-              <div className="grid grid-cols-5 gap-2 max-h-80 overflow-y-auto pr-1">
-                {quizQuestions.map((_, i) => (
-                  <button
-                    key={i}
-                    onClick={() => goToQuiz(i)}
-                    className={`py-2 rounded-xl font-bold text-xs transition-all cursor-pointer ${
-                      currentIndex === i
-                        ? 'bg-emerald-500 text-slate-950 shadow-md scale-105'
-                        : darkMode
-                        ? 'bg-white/5 text-slate-300 hover:bg-white/15'
-                        : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                    }`}
-                  >
-                    {i + 1}
-                  </button>
-                ))}
-              </div>
-            </div>
+          {renderFloatingTopBar(`Quiz Arena • Đúng ${quizScore}/${quizQuestions.length} • ${quizXp} XP`)}
 
-            <div className="flex-1 max-w-xl w-full flex flex-col justify-center gap-5">
-              <div className={`w-full rounded-3xl border shadow-xl p-6 flex flex-col gap-4 ${surfaceCard}`}>
-                <h3 className={`font-bold text-base leading-relaxed ${headingText}`}>&ldquo;{currentQuestion.maskedSentence}&rdquo;</h3>
-                <p className={`text-xs mt-1 p-3 rounded-xl border ${darkMode ? 'bg-white/5 border-white/10 text-slate-300' : 'bg-slate-50 border-slate-200 text-slate-500'}`}>
-                  Nghĩa gợi ý: <strong className={headingText}>&ldquo;{currentQuestion.meaning}&rdquo;</strong>
-                </p>
+          <div className="flex-1 flex flex-col lg:flex-row p-4 md:p-6 max-w-6xl w-full mx-auto gap-6 items-start justify-center mt-2 relative z-10">
+            {/* CỘT TRÁI: BẢNG CÂU HỎI TÔ MÀU ĐÚNG/SAI + ÔN LẠI CÂU SAI */}
+            <div className={`w-full lg:w-80 p-5 rounded-3xl border shadow-xl h-fit flex flex-col gap-4 ${surfaceCard}`}>
+              <div className="flex items-center justify-between">
+                <h3 className="font-black uppercase text-xs tracking-wider text-emerald-500">
+                  🎯 Bảng Câu Hỏi ({quizQuestions.length})
+                </h3>
+                <span className="text-xs font-black text-amber-400">⚡ {quizXp} XP</span>
               </div>
-              <div className="flex flex-col gap-3 w-full">
-                {currentQuestion.options.map((option, idx) => {
-                  const isSelected = selectedOption === option;
-                  const isCorrect = option === currentQuestion.correctAnswer;
-                  let optStyle = darkMode
-                    ? 'bg-slate-900/70 border-white/10 text-slate-200 hover:border-amber-400/60'
-                    : 'bg-white border-slate-200 text-slate-700 hover:border-amber-300';
-                  if (!quizChecked && isSelected) optStyle = 'bg-amber-500/15 border-amber-400 text-amber-400 shadow-sm scale-[1.01]';
-                  else if (quizChecked) {
-                    if (isCorrect) optStyle = 'bg-emerald-500/20 border-emerald-400 text-emerald-400 font-bold shadow-md';
-                    else if (isSelected && !isCorrect) optStyle = 'bg-rose-500/20 border-rose-400 text-rose-400';
-                    else optStyle = 'opacity-40 border-white/10';
+
+              <div className="grid grid-cols-5 gap-2 max-h-72 overflow-y-auto pr-1">
+                {quizQuestions.map((_, i) => {
+                  const res = quizResults[i];
+                  const isCurrent = currentIndex === i;
+
+                  let btnCls = darkMode
+                    ? 'bg-white/5 text-slate-300 border-white/10 hover:bg-white/15'
+                    : 'bg-slate-100 text-slate-600 border-slate-200 hover:bg-slate-200';
+
+                  if (res?.isCorrect) {
+                    btnCls = 'bg-emerald-500/20 text-emerald-400 border-emerald-400/40';
+                  } else if (res && !res.isCorrect) {
+                    btnCls = 'bg-rose-500/20 text-rose-400 border-rose-400/40';
                   }
+
+                  if (isCurrent) {
+                    btnCls = 'bg-gradient-to-br from-emerald-400 to-teal-500 text-slate-950 border-emerald-300 shadow-md scale-105 font-black';
+                  }
+
                   return (
                     <button
-                      key={idx}
-                      disabled={quizChecked}
-                      onClick={() => setSelectedOption(option)}
-                      className={`w-full p-4 border-2 rounded-2xl text-left font-bold text-sm transition-all cursor-pointer ${optStyle}`}
+                      key={i}
+                      onClick={() => goToQuiz(i)}
+                      className={`py-2 rounded-xl font-bold text-xs border transition-all cursor-pointer ${btnCls}`}
                     >
-                      {option}
+                      {i + 1}
                     </button>
                   );
                 })}
               </div>
 
-              <div className="flex gap-4 w-full mt-2">
+              {wrongCount > 0 && (
+                <button
+                  onClick={handleReviewWrongQuiz}
+                  className="w-full py-2.5 px-3 rounded-xl text-xs font-black bg-rose-500/20 border border-rose-400/40 text-rose-400 hover:bg-rose-500 hover:text-white transition cursor-pointer"
+                >
+                  🔁 Luyện lại {wrongCount} câu làm sai
+                </button>
+              )}
+            </div>
+
+            {/* CỘT PHẢI: ĐẤU TRƯỜNG PHẢN XẠ 2x2 + THẺ TRỢ GIÚP */}
+            <div className="flex-1 max-w-2xl w-full flex flex-col gap-5">
+              {/* Thanh trạng thái Combo + 2 Thẻ Trợ Giúp (Lifelines) */}
+              <div className={`px-4 py-3 rounded-2xl border flex flex-wrap items-center justify-between gap-3 ${surfaceCard}`}>
+                <div className="flex items-center gap-2.5">
+                  <span className="text-xs font-black text-emerald-500">
+                    Câu {currentIndex + 1}/{quizQuestions.length}
+                  </span>
+                  {quizCombo >= 2 ? (
+                    <span className="text-xs font-black px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-400 border border-amber-400/40 animate-pulse">
+                      🔥 Combo x{quizCombo} ({multiplier}x XP)
+                    </span>
+                  ) : (
+                    <span className={`text-[11px] font-semibold ${subText}`}>Phím tắt: 1–4 hoặc A–D</span>
+                  )}
+                </div>
+
+                {/* 2 Thẻ trợ giúp */}
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={fiftyFiftyLeft <= 0 || quizChecked}
+                    onClick={handleUseFiftyFifty}
+                    title="Loại bỏ 2 đáp án sai"
+                    className={`px-3 py-1.5 rounded-xl text-[11px] font-black border transition flex items-center gap-1 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
+                      darkMode
+                        ? 'bg-violet-500/15 border-violet-400/30 text-violet-300 hover:bg-violet-500 hover:text-white'
+                        : 'bg-violet-50 border-violet-200 text-violet-700 hover:bg-violet-600 hover:text-white'
+                    }`}
+                  >
+                    <span>✂️ 50:50</span>
+                    <span className="px-1.5 rounded bg-black/20">{fiftyFiftyLeft}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={audioHintLeft <= 0}
+                    onClick={handleUseAudioHint}
+                    title="Nghe phát âm từ khóa gợi ý"
+                    className={`px-3 py-1.5 rounded-xl text-[11px] font-black border transition flex items-center gap-1 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
+                      darkMode
+                        ? 'bg-sky-500/15 border-sky-400/30 text-sky-300 hover:bg-sky-500 hover:text-slate-950'
+                        : 'bg-sky-50 border-sky-200 text-sky-700 hover:bg-sky-600 hover:text-white'
+                    }`}
+                  >
+                    <span>🔊 Nghe từ</span>
+                    <span className="px-1.5 rounded bg-black/20">{audioHintLeft}</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* THẺ CÂU HỎI NGỮ CẢNH */}
+              <div className={`w-full rounded-[2rem] border shadow-xl p-6 sm:p-7 flex flex-col gap-4 relative overflow-hidden ${surfaceCard}`}>
+                <span className={`pointer-events-none absolute -right-2 -top-5 text-7xl font-black tracking-tighter select-none ${darkMode ? 'text-white/[0.035]' : 'text-slate-900/[0.04]'}`}>
+                  Q{String(currentIndex + 1).padStart(2, '0')}
+                </span>
+
+                <div className="flex items-center justify-between gap-2 relative z-10">
+                  <span className="text-[10px] font-black uppercase tracking-widest px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-500">
+                    Điền từ vào ngữ cảnh TOEIC
+                  </span>
+                  {quizChecked && (
+                    <button
+                      type="button"
+                      onClick={() => playAudio(currentQuestion.example, 'example', 'quiz_sentence')}
+                      className={`px-3 py-1 rounded-xl text-xs font-extrabold border transition cursor-pointer ${
+                        speakingId === 'quiz_sentence'
+                          ? 'bg-emerald-500 text-slate-950 border-emerald-400'
+                          : darkMode
+                          ? 'bg-white/10 border-white/15 text-cyan-300 hover:bg-white/20'
+                          : 'bg-slate-100 border-slate-200 text-slate-700'
+                      }`}
+                    >
+                      🔊 Nghe cả câu
+                    </button>
+                  )}
+                </div>
+
+                {/* Câu tiếng Anh: tự động điền & tô sáng từ đúng ngay sau khi chọn */}
+                <h3 className={`text-lg sm:text-xl font-bold leading-relaxed relative z-10 ${headingText}`}>
+                  &ldquo;
+                  {quizChecked
+                    ? renderHighlightedExample(currentQuestion.example, currentQuestion.correctAnswer)
+                    : currentQuestion.maskedSentence}
+                  &rdquo;
+                </h3>
+
+                {/* Gợi ý nghĩa tiếng Việt */}
+                <div
+                  className={`p-3.5 rounded-2xl border text-xs sm:text-sm flex items-center justify-between gap-2 relative z-10 ${
+                    darkMode ? 'bg-slate-950/65 border-white/10 text-slate-300' : 'bg-slate-50 border-slate-200 text-slate-600'
+                  }`}
+                >
+                  <span>
+                    💡 Nghĩa cần điền: <strong className="text-emerald-500 font-black">&ldquo;{currentQuestion.meaning}&rdquo;</strong>
+                  </span>
+                  {quizChecked && currentQuestion.ipa && (
+                    <span className="font-mono text-xs text-cyan-400 shrink-0">{currentQuestion.ipa}</span>
+                  )}
+                </div>
+              </div>
+
+              {/* LƯỚI 4 ĐÁP ÁN 2x2 CHẤM TỨC THÌ */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 w-full">
+                {currentQuestion.options.map((optObj, idx) => {
+                  const optionWord = optObj.word;
+                  const isEliminated = eliminatedOptions.includes(optionWord);
+                  const isSelected = selectedOption === optionWord;
+                  const isCorrect = optionWord === currentQuestion.correctAnswer;
+
+                  let optStyle = darkMode
+                    ? 'bg-slate-900/80 border-white/10 text-slate-100 hover:border-emerald-400/70 hover:bg-slate-800/90'
+                    : 'bg-white border-slate-200 text-slate-800 hover:border-emerald-400 hover:shadow-md';
+
+                  let badgeStyle = darkMode
+                    ? 'bg-white/10 text-slate-300'
+                    : 'bg-slate-100 text-slate-600';
+
+                  if (isEliminated && !quizChecked) {
+                    optStyle = 'opacity-30 line-through pointer-events-none border-white/5';
+                  } else if (quizChecked) {
+                    if (isCorrect) {
+                      optStyle = 'bg-emerald-500/20 border-emerald-400 text-emerald-300 shadow-lg shadow-emerald-500/15 scale-[1.01]';
+                      badgeStyle = 'bg-emerald-500 text-slate-950';
+                    } else if (isSelected && !isCorrect) {
+                      optStyle = 'bg-rose-500/20 border-rose-400 text-rose-300';
+                      badgeStyle = 'bg-rose-500 text-white';
+                    } else {
+                      optStyle = darkMode
+                        ? 'bg-slate-900/40 border-white/5 text-slate-400 opacity-75'
+                        : 'bg-slate-50 border-slate-200/60 text-slate-500 opacity-75';
+                    }
+                  }
+
+                  return (
+                    <button
+                      key={idx}
+                      disabled={quizChecked || isEliminated}
+                      onClick={() => handleInstantQuizSelect(optionWord)}
+                      className={`p-4 border-2 rounded-2xl text-left transition-all flex items-start gap-3 cursor-pointer ${optStyle}`}
+                    >
+                      <span className={`w-7 h-7 rounded-xl font-black text-xs flex items-center justify-center shrink-0 mt-0.5 ${badgeStyle}`}>
+                        {quizChecked && isCorrect ? '✓' : quizChecked && isSelected && !isCorrect ? '✕' : letters[idx]}
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <div className="font-black text-base truncate">{optionWord}</div>
+                        {quizChecked && (
+                          <div className={`text-xs font-semibold mt-1 line-clamp-2 ${isCorrect ? 'text-emerald-400' : subText}`}>
+                            {optObj.meaning}
+                          </div>
+                        )}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* THANH ĐIỀU HƯỚNG DƯỚI */}
+              <div className="flex gap-3 w-full mt-1">
                 {currentIndex > 0 && (
                   <button
                     onClick={() => goToQuiz(currentIndex - 1)}
-                    className={`px-6 py-4 border font-bold text-xs rounded-2xl shadow-sm transition cursor-pointer ${
+                    className={`px-5 py-3.5 border font-extrabold text-xs rounded-2xl shadow-sm transition cursor-pointer ${
                       darkMode ? 'bg-white/5 border-white/10 text-slate-300 hover:bg-white/10' : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
                     }`}
                   >
-                    ← Trở lại
+                    ← Câu trước
                   </button>
                 )}
-                <button
-                  onClick={() => {
-                    if (!quizChecked) handleCheckQuizAnswer();
-                    else {
+
+                {quizChecked ? (
+                  <button
+                    onClick={() => {
                       if (currentIndex < quizQuestions.length - 1) goToQuiz(currentIndex + 1);
                       else handleFinishSession(quizScore);
-                    }
-                  }}
-                  disabled={!selectedOption && !quizChecked}
-                  className="flex-1 bg-gradient-to-r from-emerald-500 to-teal-500 hover:brightness-110 text-slate-950 font-black text-sm p-4 rounded-2xl shadow-md border-none cursor-pointer transition disabled:opacity-50"
-                >
-                  {!quizChecked ? 'Kiểm tra câu trả lời' : currentIndex < quizQuestions.length - 1 ? 'Câu tiếp theo →' : 'Hoàn thành bài tập'}
-                </button>
+                    }}
+                    className="flex-1 bg-gradient-to-r from-emerald-500 to-teal-500 hover:brightness-110 text-slate-950 font-black text-sm p-4 rounded-2xl shadow-lg shadow-emerald-500/20 cursor-pointer transition active:scale-95"
+                  >
+                    {currentIndex < quizQuestions.length - 1 ? 'Câu tiếp theo (Enter) →' : 'Hoàn thành & Nhận XP 🏆'}
+                  </button>
+                ) : (
+                  <button
+                    onClick={() => {
+                      if (currentIndex < quizQuestions.length - 1) goToQuiz(currentIndex + 1);
+                    }}
+                    className={`flex-1 font-bold text-xs p-3.5 rounded-2xl border transition cursor-pointer ${
+                      darkMode ? 'bg-white/5 border-white/10 text-slate-400 hover:bg-white/10' : 'bg-slate-100 border-slate-200 text-slate-500 hover:bg-slate-200'
+                    }`}
+                  >
+                    Bỏ qua câu này ➔
+                  </button>
+                )}
               </div>
             </div>
           </div>
@@ -1779,7 +2050,6 @@ function VocabularyContent() {
 
       return (
         <div className={`${roboto.className} min-h-screen flex flex-col relative overflow-x-hidden transition-colors duration-500 ${darkMode ? 'bg-[#060b14] text-slate-100' : 'bg-[#f4f7f9] text-slate-900'}`}>
-          {/* LỚP NỀN LƯỚI TỌA ĐỘ & CỰC QUANG */}
           <div className="fixed inset-0 pointer-events-none z-0 overflow-hidden">
             <div
               className={`absolute inset-0 bg-[size:36px_36px] ${
@@ -1795,7 +2065,6 @@ function VocabularyContent() {
           {renderFloatingTopBar(`Spotlight Studio • ${masteredCount}/${words.length} đã thuộc`)}
 
           <main className="relative z-10 flex-1 max-w-5xl w-full mx-auto p-4 md:p-6 mt-1 flex flex-col gap-5">
-            {/* THANH CÔNG CỤ TRÊN CÙNG */}
             <div className={`rounded-3xl border p-4 sm:p-5 shadow-lg flex flex-wrap items-center justify-between gap-4 ${surfaceCard}`}>
               <div className="flex items-center gap-3 min-w-[210px]">
                 <div className="w-11 h-11 rounded-2xl bg-emerald-500/15 border border-emerald-400/30 flex items-center justify-center text-xl shrink-0">
@@ -1870,7 +2139,6 @@ function VocabularyContent() {
 
             {learnViewMode === 'stage' && activeWord ? (
               <>
-                {/* 1. SÂN KHẤU TIÊU ĐIỂM (SPOTLIGHT WORD STAGE) */}
                 <div
                   className={`relative rounded-[2rem] border p-6 sm:p-10 shadow-2xl overflow-hidden transition-all duration-300 ${
                     isCurrentMastered
@@ -2041,7 +2309,6 @@ function VocabularyContent() {
                   </div>
                 </div>
 
-                {/* 2. DẢI BĂNG CHUYỀN TỪ VỰNG */}
                 <div className={`rounded-3xl border p-4 sm:p-5 shadow-md ${surfaceCard}`}>
                   <div className="flex items-center justify-between mb-3">
                     <span className={`text-xs font-black uppercase tracking-wider ${headingText}`}>
@@ -2081,7 +2348,6 @@ function VocabularyContent() {
                 </div>
               </>
             ) : (
-              /* CHẾ ĐỘ XEM DANH SÁCH TRA CỨU NHANH */
               <div className="flex flex-col gap-4">
                 <div className={`rounded-2xl border p-3.5 flex items-center gap-2 ${surfaceCard}`}>
                   <span>🔍</span>
@@ -2143,7 +2409,6 @@ function VocabularyContent() {
               </div>
             )}
 
-            {/* THANH HOÀN THÀNH & CHUYỂN SANG LUYỆN GAME */}
             <div className={`rounded-3xl border p-5 flex flex-col sm:flex-row items-center justify-between gap-4 shadow-md mb-8 ${surfaceCard}`}>
               <div className="text-center sm:text-left">
                 <h3 className={`text-base font-black ${headingText}`}>Sẵn sàng thử thách trí nhớ với {topic.title}?</h3>
