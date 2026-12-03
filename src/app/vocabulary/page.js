@@ -162,22 +162,19 @@ function VocabularyContent() {
   const [fcReverse, setFcReverse] = useState(false);
   const [fcSwipeDir, setFcSwipeDir] = useState(null);
 
-  // States nâng cao cho Quiz Arena (mode === 'quiz')
+  // States cho Quiz Arena (mode === 'quiz')
   const [quizQuestions, setQuizQuestions] = useState([]);
   const [selectedOption, setSelectedOption] = useState(null);
   const [quizChecked, setQuizChecked] = useState(false);
   const [quizScore, setQuizScore] = useState(0);
-  const [quizResults, setQuizResults] = useState({}); // { [qIdx]: { selected, isCorrect } }
+  const [quizResults, setQuizResults] = useState({});
   const [quizCombo, setQuizCombo] = useState(0);
   const [quizXp, setQuizXp] = useState(0);
   const [eliminatedOptions, setEliminatedOptions] = useState([]);
   const [fiftyFiftyLeft, setFiftyFiftyLeft] = useState(2);
   const [audioHintLeft, setAudioHintLeft] = useState(2);
 
-  // States cho các chế độ khác
-  const [currentIndex, setCurrentIndex] = useState(0);
-  const [isFlipped, setIsFlipped] = useState(false);
-
+  // States nâng cao cho Tìm Cặp (Match Arena)
   const [matchCards, setMatchCards] = useState([]);
   const [selectedCards, setSelectedCards] = useState([]);
   const [matchedCards, setMatchedCards] = useState([]);
@@ -185,11 +182,26 @@ function VocabularyContent() {
   const [correctCards, setCorrectCards] = useState([]);
   const [isChecking, setIsChecking] = useState(false);
   const [matchRoundCompletion, setMatchRoundCompletion] = useState([]);
+  const [matchElapsed, setMatchElapsed] = useState(0); // tính bằng 0.1s
+  const [matchBestTimes, setMatchBestTimes] = useState({}); // { [roundIdx]: bestSeconds }
+  const [matchCombo, setMatchCombo] = useState(0);
+  const [lastMatchTimestamp, setLastMatchTimestamp] = useState(0);
+  const [matchHintPairIds, setMatchHintPairIds] = useState([]);
 
+  // States nâng cao cho Nghe Từ (Audio Radar Studio)
   const [userAnswer, setUserAnswer] = useState('');
   const [listenChecked, setListenChecked] = useState(false);
   const [listenResult, setListenResult] = useState(null);
   const [voiceAccent, setVoiceAccent] = useState('en-US');
+  const [listenResultsMap, setListenResultsMap] = useState({}); // { [idx]: 'correct' | 'wrong' }
+  const [listenCombo, setListenCombo] = useState(0);
+  const [listenHintCount, setListenHintCount] = useState(0);
+  const [autoPlayOnNextListen, setAutoPlayOnNextListen] = useState(true);
+  const listenInputRef = useRef(null);
+
+  // States cho các chế độ khác
+  const [currentIndex, setCurrentIndex] = useState(0);
+  const [isFlipped, setIsFlipped] = useState(false);
 
   const [typerInput, setTyperInput] = useState('');
   const [typerScore, setTyperScore] = useState(0);
@@ -234,6 +246,17 @@ function VocabularyContent() {
       } else {
         setMasteredWords({});
       }
+
+      const savedBest = localStorage.getItem(`vocab_match_best_topic_${topicId}`);
+      if (savedBest) {
+        try {
+          setMatchBestTimes(JSON.parse(savedBest));
+        } catch {
+          setMatchBestTimes({});
+        }
+      } else {
+        setMatchBestTimes({});
+      }
     }
   }, [topicId]);
 
@@ -268,6 +291,9 @@ function VocabularyContent() {
         setUserAnswer('');
         setListenChecked(false);
         setListenResult(null);
+        setListenResultsMap({});
+        setListenCombo(0);
+        setListenHintCount(0);
         setSelectedOption(null);
         setQuizChecked(false);
         setQuizScore(0);
@@ -290,6 +316,9 @@ function VocabularyContent() {
         setSelectedCards([]);
         setMatchedCards([]);
         setMatchRoundCompletion([]);
+        setMatchElapsed(0);
+        setMatchCombo(0);
+        setMatchHintPairIds([]);
         setShowCompleteModal(false);
 
         const docSnap = await getDoc(doc(db, 'vocab_lessons', String(topicId)));
@@ -374,6 +403,30 @@ function VocabularyContent() {
     fetchAndParseExcelData();
   }, [topicId, mode, isResume, CURRENT_USER_ID]);
 
+  // Đồng hồ bấm giờ Speedrun cho chế độ Tìm Cặp (Match Arena)
+  useEffect(() => {
+    if (mode !== 'match' || loading || showCompleteModal || matchCards.length === 0) return;
+    if (matchedCards.length === matchCards.length) return;
+
+    const timer = setInterval(() => {
+      setMatchElapsed((prev) => prev + 1);
+    }, 100);
+    return () => clearInterval(timer);
+  }, [mode, loading, showCompleteModal, matchCards, matchedCards]);
+
+  // Tự động phát âm khi chuyển câu trong Audio Radar Studio (mode === 'listen')
+  useEffect(() => {
+    if (mode !== 'listen' || loading || shuffledPool.length === 0 || !autoPlayOnNextListen) return;
+    const item = shuffledPool[currentIndex];
+    if (!item || listenChecked) return;
+
+    const t = setTimeout(() => {
+      playAudio(item.word, 'word', 'listen_wave');
+      listenInputRef.current?.focus();
+    }, 220);
+    return () => clearTimeout(t);
+  }, [mode, currentIndex, loading, shuffledPool, autoPlayOnNextListen]);
+
   // Phím tắt bàn phím cho Sân Khấu Tiêu Điểm (mode === 'learn')
   useEffect(() => {
     if (mode !== 'learn' || learnViewMode !== 'stage' || words.length === 0) return;
@@ -440,7 +493,7 @@ function VocabularyContent() {
     return () => window.removeEventListener('keydown', handleFcKey);
   }, [mode, fcDeck, fcPos, showCompleteModal, fcRatings, fcCombo]);
 
-  // Phím tắt bàn phím cho Quiz Arena (1-4 / A-D để chọn đáp án, Enter / ArrowRight qua câu tiếp)
+  // Phím tắt bàn phím cho Quiz Arena
   useEffect(() => {
     if (mode !== 'quiz' || quizQuestions.length === 0 || showCompleteModal) return;
 
@@ -575,7 +628,7 @@ function VocabularyContent() {
     }
   };
 
-  const playAudio = (text, type = 'word', idKey = null, onEndCallback = null, customAccent = null) => {
+  const playAudio = (text, type = 'word', idKey = null, onEndCallback = null, customAccent = null, customRate = null) => {
     if (typeof window === 'undefined' || !window.speechSynthesis) {
       if (onEndCallback) onEndCallback();
       return;
@@ -583,7 +636,7 @@ function VocabularyContent() {
     window.speechSynthesis.cancel();
     const utterance = new SpeechSynthesisUtterance(text);
     utterance.lang = customAccent || voiceAccent;
-    utterance.rate = type === 'word' ? 0.9 : 0.88;
+    utterance.rate = customRate || (type === 'word' ? 0.9 : 0.88);
     if (idKey) setSpeakingId(idKey);
     utterance.onend = () => {
       setSpeakingId(null);
@@ -739,7 +792,6 @@ function VocabularyContent() {
       setQuizCombo(0);
     }
 
-    // Tự động đọc câu hoàn chỉnh để học sinh ngấm ngữ điệu
     if (currentQ.example && currentQ.example !== 'Chưa có câu ví dụ minh họa.') {
       playAudio(currentQ.example, 'example', 'quiz_sentence');
     } else {
@@ -752,9 +804,7 @@ function VocabularyContent() {
     const currentQ = quizQuestions[currentIndex];
     if (!currentQ) return;
 
-    const wrongWords = currentQ.options
-      .filter((opt) => opt.word !== currentQ.correctAnswer)
-      .map((opt) => opt.word);
+    const wrongWords = currentQ.options.filter((opt) => opt.word !== currentQ.correctAnswer).map((opt) => opt.word);
     const twoToRemove = shuffleArray(wrongWords).slice(0, 2);
     setEliminatedOptions(twoToRemove);
     setFiftyFiftyLeft((p) => p - 1);
@@ -779,6 +829,21 @@ function VocabularyContent() {
     setQuizScore(0);
     setQuizCombo(0);
     setEliminatedOptions([]);
+  };
+
+  // --- CÁC HÀM ĐIỀU KHIỂN MATCH ARENA ---
+  const handleTriggerMatchHint = () => {
+    const remaining = matchCards.filter((c) => !matchedCards.includes(c.uniqueId));
+    if (remaining.length < 2) return;
+    const targetPairId = remaining[0].pairId;
+    const pairIds = remaining.filter((c) => c.pairId === targetPairId).map((c) => c.uniqueId);
+    setMatchHintPairIds(pairIds);
+    setTimeout(() => setMatchHintPairIds([]), 1500);
+  };
+
+  const handleShuffleMatchBoard = () => {
+    setSelectedCards([]);
+    setMatchCards((prev) => shuffleArray([...prev]));
   };
 
   const handleFinishSession = async (finalScore = null) => {
@@ -807,9 +872,17 @@ function VocabularyContent() {
   };
   const goToListen = (idx) => {
     setCurrentIndex(idx);
-    setUserAnswer('');
-    setListenChecked(false);
-    setListenResult(null);
+    const prevStatus = listenResultsMap[idx];
+    if (prevStatus) {
+      setUserAnswer(shuffledPool[idx]?.word || '');
+      setListenChecked(true);
+      setListenResult(prevStatus);
+    } else {
+      setUserAnswer('');
+      setListenChecked(false);
+      setListenResult(null);
+    }
+    setListenHintCount(0);
   };
 
   const goToQuiz = (idx) => {
@@ -829,14 +902,38 @@ function VocabularyContent() {
     setCurrentIndex(roundIdx);
     setSelectedCards([]);
     setMatchedCards([]);
+    setMatchElapsed(0);
+    setMatchCombo(0);
+    setMatchHintPairIds([]);
     setMatchCards(generateMatchCardsForRound(shuffledPool, roundIdx));
   };
 
   const handleCheckListenAnswer = () => {
-    if (!userAnswer.trim()) return;
+    if (!userAnswer.trim() || listenChecked) return;
     const correctAnswer = shuffledPool[currentIndex]?.word.toLowerCase().trim();
+    const isRight = userAnswer.toLowerCase().trim() === correctAnswer;
+    const resStr = isRight ? 'correct' : 'wrong';
+
     setListenChecked(true);
-    setListenResult(userAnswer.toLowerCase().trim() === correctAnswer ? 'correct' : 'wrong');
+    setListenResult(resStr);
+    setListenResultsMap((prev) => ({ ...prev, [currentIndex]: resStr }));
+
+    if (isRight) {
+      setListenCombo((p) => p + 1);
+      playAudio(shuffledPool[currentIndex]?.word, 'word', 'listen_wave');
+    } else {
+      setListenCombo(0);
+    }
+  };
+
+  const handleRevealListenLetter = () => {
+    if (listenChecked) return;
+    const targetWord = shuffledPool[currentIndex]?.word || '';
+    if (!targetWord) return;
+    const nextHint = Math.min(targetWord.length, listenHintCount + 1);
+    setListenHintCount(nextHint);
+    setUserAnswer(targetWord.slice(0, nextHint));
+    listenInputRef.current?.focus();
   };
 
   const handleTyperInputChange = (e) => {
@@ -858,6 +955,12 @@ function VocabularyContent() {
 
   const handleCardClick = (card) => {
     if (isChecking || matchedCards.includes(card.uniqueId) || selectedCards.some((c) => c.uniqueId === card.uniqueId)) return;
+
+    // Phát âm tức thì khi bấm vào thẻ tiếng Anh
+    if (card.type === 'word') {
+      playAudio(card.content, 'word', `match_${card.uniqueId}`);
+    }
+
     const newSelection = [...selectedCards, card];
     setSelectedCards(newSelection);
 
@@ -866,12 +969,34 @@ function VocabularyContent() {
       const [first, second] = newSelection;
 
       if (first.pairId === second.pairId && first.type !== second.type) {
+        const now = Date.now();
+        if (now - lastMatchTimestamp <= 3500) {
+          setMatchCombo((p) => p + 1);
+        } else {
+          setMatchCombo(1);
+        }
+        setLastMatchTimestamp(now);
+
         setCorrectCards([first.uniqueId, second.uniqueId]);
         setTimeout(() => {
           setMatchedCards((prev) => {
             const updated = [...prev, first.uniqueId, second.uniqueId];
 
             if (updated.length === matchCards.length) {
+              // Lưu kỷ lục thời gian nhanh nhất của vòng vừa hoàn thành
+              const finishedSec = Number((matchElapsed / 10).toFixed(1));
+              setMatchBestTimes((prevBest) => {
+                const oldBest = prevBest[currentIndex];
+                if (!oldBest || finishedSec < oldBest) {
+                  const nextBest = { ...prevBest, [currentIndex]: finishedSec };
+                  if (typeof window !== 'undefined') {
+                    localStorage.setItem(`vocab_match_best_topic_${topicId}`, JSON.stringify(nextBest));
+                  }
+                  return nextBest;
+                }
+                return prevBest;
+              });
+
               if (!matchRoundCompletion.includes(currentIndex)) {
                 setMatchRoundCompletion((prevComp) => [...prevComp, currentIndex]);
               }
@@ -892,14 +1017,15 @@ function VocabularyContent() {
           setSelectedCards([]);
           setCorrectCards([]);
           setIsChecking(false);
-        }, 300);
+        }, 280);
       } else {
+        setMatchCombo(0);
         setWrongCards([first.uniqueId, second.uniqueId]);
         setTimeout(() => {
           setSelectedCards([]);
           setWrongCards([]);
           setIsChecking(false);
-        }, 800);
+        }, 650);
       }
     }
   };
@@ -1409,76 +1535,269 @@ function VocabularyContent() {
 
     case 'listen': {
       const currentListenWord = shuffledPool[currentIndex];
-      const maskedExample = currentListenWord?.example.replace(new RegExp(`\\b${currentListenWord?.word}\\b`, 'gi'), '[...]');
-      return (
-        <div className={`${roboto.className} min-h-screen flex flex-col antialiased relative overflow-x-hidden ${darkMode ? 'bg-[#060b14] text-slate-100' : 'bg-[#f4f7f9] text-slate-900'}`}>
-          {renderFloatingTopBar(`Luyện nghe từ • ${currentIndex + 1}/${shuffledPool.length}`)}
+      const escapedTarget = currentListenWord?.word ? currentListenWord.word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') : '';
+      const maskedExample = escapedTarget
+        ? currentListenWord.example.replace(new RegExp(`\\b${escapedTarget}\\w*\\b`, 'gi'), '[...]')
+        : currentListenWord?.example;
+      const isWaveActive = speakingId === 'listen_wave' || speakingId === 'listen_slow' || speakingId === 'listen_sentence';
+      const correctListenCount = Object.values(listenResultsMap).filter((v) => v === 'correct').length;
 
-          <div className="flex-1 flex flex-col lg:flex-row p-4 max-w-6xl w-full mx-auto gap-8 items-start justify-center mt-6 relative z-10">
-            <div className={`w-full lg:w-80 p-6 rounded-3xl border shadow-xl h-fit ${surfaceCard}`}>
-              <h3 className="font-black mb-4 uppercase text-xs tracking-wider text-center text-emerald-500">Danh sách câu</h3>
-              <div className="grid grid-cols-5 gap-2 max-h-80 overflow-y-auto pr-1">
-                {shuffledPool.map((_, i) => (
-                  <button
-                    key={i}
-                    onClick={() => goToListen(i)}
-                    className={`py-2 rounded-xl font-bold text-xs transition-all cursor-pointer ${
-                      currentIndex === i
-                        ? 'bg-emerald-500 text-slate-950 shadow-md scale-105'
-                        : darkMode
-                        ? 'bg-white/5 text-slate-300 hover:bg-white/15'
-                        : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                    }`}
-                  >
-                    {i + 1}
-                  </button>
-                ))}
+      return (
+        <div className={`${roboto.className} min-h-screen flex flex-col antialiased relative overflow-x-hidden transition-colors duration-500 ${darkMode ? 'bg-[#060b14] text-slate-100' : 'bg-[#f4f7f9] text-slate-900'}`}>
+          <div className="fixed inset-0 pointer-events-none z-0 overflow-hidden">
+            <div
+              className={`absolute inset-0 bg-[size:36px_36px] ${
+                darkMode
+                  ? 'bg-[linear-gradient(to_right,rgba(255,255,255,0.035)_1px,transparent_1px),linear-gradient(to_bottom,rgba(255,255,255,0.035)_1px,transparent_1px)]'
+                  : 'bg-[linear-gradient(to_right,rgba(15,23,42,0.045)_1px,transparent_1px),linear-gradient(to_bottom,rgba(15,23,42,0.045)_1px,transparent_1px)]'
+              }`}
+            />
+            <div className="absolute -top-24 left-1/4 w-[420px] h-[420px] rounded-full blur-3xl bg-sky-400/20" />
+            <div className="absolute bottom-0 right-10 w-[440px] h-[440px] rounded-full blur-3xl bg-emerald-400/15" />
+          </div>
+
+          {renderFloatingTopBar(`Audio Radar Studio • Đúng ${correctListenCount}/${shuffledPool.length}`)}
+
+          <div className="flex-1 flex flex-col lg:flex-row p-4 md:p-6 max-w-6xl w-full mx-auto gap-6 items-start justify-center mt-2 relative z-10">
+            {/* CỘT TRÁI: BẢNG CÂU NGHE & CÀI ĐẶT PHÒNG THU */}
+            <div className={`w-full lg:w-80 p-5 rounded-3xl border shadow-xl h-fit flex flex-col gap-4 ${surfaceCard}`}>
+              <div className="flex items-center justify-between">
+                <h3 className="font-black uppercase text-xs tracking-wider text-emerald-500">🎧 Danh Sách Câu ({shuffledPool.length})</h3>
+                {listenCombo >= 2 && (
+                  <span className="text-[11px] font-black px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-400 border border-amber-400/40 animate-pulse">
+                    🔥 x{listenCombo}
+                  </span>
+                )}
+              </div>
+
+              <div className="grid grid-cols-5 gap-2 max-h-72 overflow-y-auto pr-1">
+                {shuffledPool.map((_, i) => {
+                  const st = listenResultsMap[i];
+                  const isCurrent = currentIndex === i;
+
+                  let btnCls = darkMode
+                    ? 'bg-white/5 text-slate-300 border-white/10 hover:bg-white/15'
+                    : 'bg-slate-100 text-slate-600 border-slate-200 hover:bg-slate-200';
+
+                  if (st === 'correct') btnCls = 'bg-emerald-500/20 text-emerald-400 border-emerald-400/40';
+                  else if (st === 'wrong') btnCls = 'bg-rose-500/20 text-rose-400 border-rose-400/40';
+
+                  if (isCurrent) {
+                    btnCls = 'bg-gradient-to-br from-emerald-400 to-teal-500 text-slate-950 border-emerald-300 shadow-md scale-105 font-black';
+                  }
+
+                  return (
+                    <button
+                      key={i}
+                      onClick={() => goToListen(i)}
+                      className={`py-2 rounded-xl font-bold text-xs border transition-all cursor-pointer ${btnCls}`}
+                    >
+                      {i + 1}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className={`pt-3 border-t flex items-center justify-between text-xs ${darkMode ? 'border-white/10' : 'border-slate-100'}`}>
+                <span className={`font-bold ${subText}`}>Tự động phát khi qua câu</span>
+                <button
+                  onClick={() => setAutoPlayOnNextListen((p) => !p)}
+                  className={`px-3 py-1 rounded-xl font-black text-[11px] border transition cursor-pointer ${
+                    autoPlayOnNextListen
+                      ? 'bg-emerald-500/20 border-emerald-400/40 text-emerald-400'
+                      : darkMode
+                      ? 'bg-white/5 border-white/10 text-slate-400'
+                      : 'bg-slate-100 border-slate-200 text-slate-500'
+                  }`}
+                >
+                  {autoPlayOnNextListen ? 'BẬT' : 'TẮT'}
+                </button>
               </div>
             </div>
 
-            <div className="flex-1 max-w-xl w-full flex flex-col items-center gap-6">
-              <div className={`w-full rounded-3xl border shadow-xl p-6 flex flex-col items-center gap-6 text-center ${surfaceCard}`}>
-                <button
-                  onClick={() => playAudio(currentListenWord?.word, 'word')}
-                  className="w-20 h-20 bg-emerald-500/20 text-emerald-400 hover:bg-emerald-500 hover:text-slate-950 rounded-full flex items-center justify-center text-3xl border border-emerald-400/30 cursor-pointer transition-all active:scale-95"
-                >
-                  🔊
-                </button>
-                <div className={`w-full rounded-2xl p-4 border text-sm font-bold ${darkMode ? 'bg-white/5 border-white/10 text-white' : 'bg-slate-50 border-slate-200 text-slate-800'}`}>
-                  {currentListenWord?.meaning}
-                </div>
-                <p className={`italic text-xs ${subText}`}>&ldquo;{listenChecked ? currentListenWord?.example : maskedExample}&rdquo;</p>
+            {/* CỘT PHẢI: TRẠM SÓNG ÂM THANH ĐỘNG + NHẬP CHÍNH TẢ */}
+            <div className="flex-1 max-w-xl w-full flex flex-col items-center gap-5">
+              <div className={`w-full rounded-[2rem] border shadow-2xl p-6 sm:p-8 flex flex-col items-center gap-5 text-center relative overflow-hidden ${surfaceCard}`}>
+                <span className={`pointer-events-none absolute -right-2 -top-5 text-7xl font-black tracking-tighter select-none ${darkMode ? 'text-white/[0.035]' : 'text-slate-900/[0.04]'}`}>
+                  L{String(currentIndex + 1).padStart(2, '0')}
+                </span>
 
-                <input
-                  type="text"
-                  value={userAnswer}
-                  disabled={listenChecked}
-                  onChange={(e) => setUserAnswer(e.target.value)}
-                  placeholder="Gõ từ tiếng Anh nghe được..."
-                  className={`w-full p-4 border-2 outline-none rounded-2xl text-center font-black text-lg transition-all shadow-inner ${
-                    !listenChecked
-                      ? darkMode
-                        ? 'bg-slate-950 text-white border-white/15 focus:border-emerald-400'
-                        : 'bg-slate-50 text-slate-900 border-slate-200 focus:border-emerald-500 focus:bg-white'
-                      : ''
-                  } ${listenChecked && listenResult === 'correct' ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500' : ''} ${
-                    listenChecked && listenResult === 'wrong' ? 'bg-rose-500/15 text-rose-400 border-rose-500' : ''
-                  }`}
-                />
+                {/* Nút phát âm chính kèm Sóng âm 5 cột */}
+                <div className="flex flex-col items-center gap-3 relative z-10">
+                  <button
+                    onClick={() => playAudio(currentListenWord?.word, 'word', 'listen_wave')}
+                    className={`w-24 h-24 rounded-3xl flex flex-col items-center justify-center gap-1.5 border-2 cursor-pointer transition-all active:scale-95 shadow-lg ${
+                      isWaveActive
+                        ? 'bg-emerald-500 text-slate-950 border-emerald-300 shadow-emerald-500/30 scale-105'
+                        : darkMode
+                        ? 'bg-emerald-500/15 text-emerald-400 border-emerald-400/35 hover:bg-emerald-500 hover:text-slate-950'
+                        : 'bg-emerald-50 text-emerald-600 border-emerald-200 hover:bg-emerald-600 hover:text-white'
+                    }`}
+                  >
+                    <div className="flex items-end gap-1 h-7">
+                      {[14, 24, 18, 26, 12].map((h, barIdx) => (
+                        <span
+                          key={barIdx}
+                          style={{ height: isWaveActive ? `${h}px` : '8px' }}
+                          className={`w-1.5 rounded-full bg-current transition-all duration-200 ${
+                            isWaveActive ? 'animate-pulse' : 'opacity-70'
+                          }`}
+                        />
+                      ))}
+                    </div>
+                    <span className="text-[10px] font-black uppercase tracking-wider">Nghe từ</span>
+                  </button>
+
+                  {/* Thanh chọn Giọng Mỹ / Giọng Anh / Nghe chậm / Nghe cả câu */}
+                  <div className="flex flex-wrap items-center justify-center gap-2 mt-1">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setVoiceAccent('en-US');
+                        playAudio(currentListenWord?.word, 'word', 'listen_wave', null, 'en-US');
+                      }}
+                      className={`px-3 py-1.5 rounded-xl text-[11px] font-black border transition cursor-pointer ${
+                        voiceAccent === 'en-US'
+                          ? 'bg-emerald-500/20 border-emerald-400/50 text-emerald-400'
+                          : darkMode
+                          ? 'bg-white/5 border-white/10 text-slate-400'
+                          : 'bg-slate-100 border-slate-200 text-slate-600'
+                      }`}
+                    >
+                      🇺🇸 Giọng Mỹ
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setVoiceAccent('en-GB');
+                        playAudio(currentListenWord?.word, 'word', 'listen_wave', null, 'en-GB');
+                      }}
+                      className={`px-3 py-1.5 rounded-xl text-[11px] font-black border transition cursor-pointer ${
+                        voiceAccent === 'en-GB'
+                          ? 'bg-sky-500/20 border-sky-400/50 text-sky-400'
+                          : darkMode
+                          ? 'bg-white/5 border-white/10 text-slate-400'
+                          : 'bg-slate-100 border-slate-200 text-slate-600'
+                      }`}
+                    >
+                      🇬🇧 Giọng Anh
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => playAudio(currentListenWord?.word, 'word', 'listen_slow', null, voiceAccent, 0.65)}
+                      className={`px-3 py-1.5 rounded-xl text-[11px] font-black border transition cursor-pointer ${
+                        speakingId === 'listen_slow'
+                          ? 'bg-amber-400 text-slate-950 border-amber-300'
+                          : darkMode
+                          ? 'bg-white/5 border-white/10 text-amber-300 hover:bg-white/15'
+                          : 'bg-amber-50 border-amber-200 text-amber-700 hover:bg-amber-100'
+                      }`}
+                    >
+                      🐢 Chậm 0.7x
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => playAudio(currentListenWord?.example, 'example', 'listen_sentence')}
+                      className={`px-3 py-1.5 rounded-xl text-[11px] font-black border transition cursor-pointer ${
+                        speakingId === 'listen_sentence'
+                          ? 'bg-cyan-400 text-slate-950 border-cyan-300'
+                          : darkMode
+                          ? 'bg-white/5 border-white/10 text-cyan-300 hover:bg-white/15'
+                          : 'bg-cyan-50 border-cyan-200 text-cyan-700 hover:bg-cyan-100'
+                      }`}
+                    >
+                      💬 Nghe cả câu
+                    </button>
+                  </div>
+                </div>
+
+                {/* Gợi ý nghĩa & số chữ cái */}
+                <div className={`w-full rounded-2xl p-4 border relative z-10 ${darkMode ? 'bg-white/5 border-white/10' : 'bg-slate-50 border-slate-200'}`}>
+                  <div className="text-sm sm:text-base font-black text-emerald-400">{currentListenWord?.meaning}</div>
+                  <div className={`text-[11px] font-mono font-bold mt-1 ${subText}`}>
+                    Độ dài: {currentListenWord?.word.length} chữ cái
+                    {listenChecked && currentListenWord?.ipa ? ` • ${currentListenWord.ipa}` : ''}
+                  </div>
+                </div>
+
+                {/* Câu ngữ cảnh */}
+                <p className={`italic text-xs sm:text-sm leading-relaxed relative z-10 ${subText}`}>
+                  &ldquo;
+                  {listenChecked
+                    ? renderHighlightedExample(currentListenWord?.example, currentListenWord?.word)
+                    : maskedExample}
+                  &rdquo;
+                </p>
+
+                {/* Ô nhập chính tả + Nút mở chữ cái gợi ý */}
+                <div className="w-full flex flex-col gap-2.5 relative z-10">
+                  <input
+                    ref={listenInputRef}
+                    type="text"
+                    value={userAnswer}
+                    disabled={listenChecked}
+                    onChange={(e) => setUserAnswer(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        if (!listenChecked) handleCheckListenAnswer();
+                        else if (currentIndex < shuffledPool.length - 1) goToListen(currentIndex + 1);
+                        else handleFinishSession(correctListenCount);
+                      }
+                    }}
+                    placeholder="Gõ từ tiếng Anh nghe được (nhấn Enter)..."
+                    className={`w-full p-4 border-2 outline-none rounded-2xl text-center font-black text-xl tracking-wide transition-all shadow-inner ${
+                      !listenChecked
+                        ? darkMode
+                          ? 'bg-slate-950 text-white border-white/15 focus:border-emerald-400'
+                          : 'bg-slate-50 text-slate-900 border-slate-200 focus:border-emerald-500 focus:bg-white'
+                        : ''
+                    } ${listenChecked && listenResult === 'correct' ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500' : ''} ${
+                      listenChecked && listenResult === 'wrong' ? 'bg-rose-500/15 text-rose-400 border-rose-500' : ''
+                    }`}
+                  />
+
+                  {!listenChecked && (
+                    <div className="flex justify-end">
+                      <button
+                        type="button"
+                        onClick={handleRevealListenLetter}
+                        className={`px-3 py-1 rounded-xl text-[11px] font-extrabold border transition cursor-pointer ${
+                          darkMode
+                            ? 'bg-amber-500/15 border-amber-400/30 text-amber-300 hover:bg-amber-500 hover:text-slate-950'
+                            : 'bg-amber-50 border-amber-200 text-amber-700 hover:bg-amber-100'
+                        }`}
+                      >
+                        ✨ Gợi ý 1 chữ cái ({listenHintCount}/{currentListenWord?.word.length || 0})
+                      </button>
+                    </div>
+                  )}
+                </div>
+
+                {listenChecked && listenResult === 'correct' && (
+                  <div className="w-full p-3 bg-emerald-500/15 border border-emerald-400/30 rounded-2xl text-xs font-black text-emerald-400">
+                    🎯 Chính xác tuyệt đối! ({currentListenWord?.word} — {currentListenWord?.ipa})
+                  </div>
+                )}
 
                 {listenChecked && listenResult === 'wrong' && (
-                  <div className="w-full mt-2 p-3 bg-rose-500/15 border border-rose-400/30 rounded-2xl">
-                    <p className="text-xs text-rose-400 font-bold mb-1">Đáp án đúng là:</p>
-                    <p className="text-lg font-black text-rose-300 tracking-wide">{currentListenWord?.word}</p>
+                  <div className="w-full p-3 bg-rose-500/15 border border-rose-400/30 rounded-2xl">
+                    <p className="text-xs text-rose-400 font-bold mb-0.5">Đáp án đúng là:</p>
+                    <p className="text-lg font-black text-rose-300 tracking-wide">
+                      {currentListenWord?.word} <span className="text-xs font-mono opacity-80">{currentListenWord?.ipa}</span>
+                    </p>
                   </div>
                 )}
               </div>
 
-              <div className="flex gap-4 w-full">
+              <div className="flex gap-3 w-full">
                 {currentIndex > 0 && (
                   <button
                     onClick={() => goToListen(currentIndex - 1)}
-                    className={`px-6 py-4 border font-bold text-xs rounded-2xl shadow-sm transition cursor-pointer ${
+                    className={`px-5 py-4 border font-bold text-xs rounded-2xl shadow-sm transition cursor-pointer ${
                       darkMode ? 'bg-white/5 border-white/10 text-slate-300 hover:bg-white/10' : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
                     }`}
                   >
@@ -1490,12 +1809,16 @@ function VocabularyContent() {
                     if (!listenChecked) handleCheckListenAnswer();
                     else {
                       if (currentIndex < shuffledPool.length - 1) goToListen(currentIndex + 1);
-                      else handleFinishSession();
+                      else handleFinishSession(correctListenCount);
                     }
                   }}
-                  className="flex-1 bg-gradient-to-r from-emerald-500 to-teal-500 hover:brightness-110 text-slate-950 font-black text-sm p-4 rounded-2xl shadow-md border-none cursor-pointer transition"
+                  className="flex-1 bg-gradient-to-r from-emerald-500 to-teal-500 hover:brightness-110 text-slate-950 font-black text-sm p-4 rounded-2xl shadow-lg shadow-emerald-500/20 border-none cursor-pointer transition active:scale-95"
                 >
-                  {!listenChecked ? 'Kiểm tra đáp án ✔' : currentIndex < shuffledPool.length - 1 ? 'Từ tiếp theo →' : 'Hoàn thành bài tập'}
+                  {!listenChecked
+                    ? 'Kiểm tra đáp án (Enter) ✔'
+                    : currentIndex < shuffledPool.length - 1
+                    ? 'Từ tiếp theo (Enter) →'
+                    : 'Hoàn thành bài tập 🎉'}
                 </button>
               </div>
             </div>
@@ -1514,7 +1837,6 @@ function VocabularyContent() {
 
       return (
         <div className={`${roboto.className} min-h-screen flex flex-col antialiased relative overflow-x-hidden transition-colors duration-500 ${darkMode ? 'bg-[#060b14] text-slate-100' : 'bg-[#f4f7f9] text-slate-900'}`}>
-          {/* LỚP NỀN LƯỚI TỌA ĐỘ & CỰC QUANG */}
           <div className="fixed inset-0 pointer-events-none z-0 overflow-hidden">
             <div
               className={`absolute inset-0 bg-[size:36px_36px] ${
@@ -1530,12 +1852,9 @@ function VocabularyContent() {
           {renderFloatingTopBar(`Quiz Arena • Đúng ${quizScore}/${quizQuestions.length} • ${quizXp} XP`)}
 
           <div className="flex-1 flex flex-col lg:flex-row p-4 md:p-6 max-w-6xl w-full mx-auto gap-6 items-start justify-center mt-2 relative z-10">
-            {/* CỘT TRÁI: BẢNG CÂU HỎI TÔ MÀU ĐÚNG/SAI + ÔN LẠI CÂU SAI */}
             <div className={`w-full lg:w-80 p-5 rounded-3xl border shadow-xl h-fit flex flex-col gap-4 ${surfaceCard}`}>
               <div className="flex items-center justify-between">
-                <h3 className="font-black uppercase text-xs tracking-wider text-emerald-500">
-                  🎯 Bảng Câu Hỏi ({quizQuestions.length})
-                </h3>
+                <h3 className="font-black uppercase text-xs tracking-wider text-emerald-500">🎯 Bảng Câu Hỏi ({quizQuestions.length})</h3>
                 <span className="text-xs font-black text-amber-400">⚡ {quizXp} XP</span>
               </div>
 
@@ -1580,9 +1899,7 @@ function VocabularyContent() {
               )}
             </div>
 
-            {/* CỘT PHẢI: ĐẤU TRƯỜNG PHẢN XẠ 2x2 + THẺ TRỢ GIÚP */}
             <div className="flex-1 max-w-2xl w-full flex flex-col gap-5">
-              {/* Thanh trạng thái Combo + 2 Thẻ Trợ Giúp (Lifelines) */}
               <div className={`px-4 py-3 rounded-2xl border flex flex-wrap items-center justify-between gap-3 ${surfaceCard}`}>
                 <div className="flex items-center gap-2.5">
                   <span className="text-xs font-black text-emerald-500">
@@ -1597,7 +1914,6 @@ function VocabularyContent() {
                   )}
                 </div>
 
-                {/* 2 Thẻ trợ giúp */}
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
@@ -1631,7 +1947,6 @@ function VocabularyContent() {
                 </div>
               </div>
 
-              {/* THẺ CÂU HỎI NGỮ CẢNH */}
               <div className={`w-full rounded-[2rem] border shadow-xl p-6 sm:p-7 flex flex-col gap-4 relative overflow-hidden ${surfaceCard}`}>
                 <span className={`pointer-events-none absolute -right-2 -top-5 text-7xl font-black tracking-tighter select-none ${darkMode ? 'text-white/[0.035]' : 'text-slate-900/[0.04]'}`}>
                   Q{String(currentIndex + 1).padStart(2, '0')}
@@ -1658,7 +1973,6 @@ function VocabularyContent() {
                   )}
                 </div>
 
-                {/* Câu tiếng Anh: tự động điền & tô sáng từ đúng ngay sau khi chọn */}
                 <h3 className={`text-lg sm:text-xl font-bold leading-relaxed relative z-10 ${headingText}`}>
                   &ldquo;
                   {quizChecked
@@ -1667,7 +1981,6 @@ function VocabularyContent() {
                   &rdquo;
                 </h3>
 
-                {/* Gợi ý nghĩa tiếng Việt */}
                 <div
                   className={`p-3.5 rounded-2xl border text-xs sm:text-sm flex items-center justify-between gap-2 relative z-10 ${
                     darkMode ? 'bg-slate-950/65 border-white/10 text-slate-300' : 'bg-slate-50 border-slate-200 text-slate-600'
@@ -1682,7 +1995,6 @@ function VocabularyContent() {
                 </div>
               </div>
 
-              {/* LƯỚI 4 ĐÁP ÁN 2x2 CHẤM TỨC THÌ */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 w-full">
                 {currentQuestion.options.map((optObj, idx) => {
                   const optionWord = optObj.word;
@@ -1694,9 +2006,7 @@ function VocabularyContent() {
                     ? 'bg-slate-900/80 border-white/10 text-slate-100 hover:border-emerald-400/70 hover:bg-slate-800/90'
                     : 'bg-white border-slate-200 text-slate-800 hover:border-emerald-400 hover:shadow-md';
 
-                  let badgeStyle = darkMode
-                    ? 'bg-white/10 text-slate-300'
-                    : 'bg-slate-100 text-slate-600';
+                  let badgeStyle = darkMode ? 'bg-white/10 text-slate-300' : 'bg-slate-100 text-slate-600';
 
                   if (isEliminated && !quizChecked) {
                     optStyle = 'opacity-30 line-through pointer-events-none border-white/5';
@@ -1737,7 +2047,6 @@ function VocabularyContent() {
                 })}
               </div>
 
-              {/* THANH ĐIỀU HƯỚNG DƯỚI */}
               <div className="flex gap-3 w-full mt-1">
                 {currentIndex > 0 && (
                   <button
@@ -1782,70 +2091,173 @@ function VocabularyContent() {
 
     case 'match': {
       const totalRounds = Math.ceil(shuffledPool.length / 10);
+      const formattedSeconds = (matchElapsed / 10).toFixed(1);
+      const currentRoundBest = matchBestTimes[currentIndex];
+      const matchedPairsCount = Math.floor(matchedCards.length / 2);
+      const totalPairsInRound = Math.floor(matchCards.length / 2);
 
       return (
-        <div className={`${roboto.className} min-h-screen flex flex-col antialiased relative overflow-x-hidden ${darkMode ? 'bg-[#060b14] text-slate-100' : 'bg-[#f4f7f9] text-slate-900'}`}>
-          {renderFloatingTopBar(`Tìm cặp từ vựng • Vòng ${currentIndex + 1}/${totalRounds}`)}
+        <div className={`${roboto.className} min-h-screen flex flex-col antialiased relative overflow-x-hidden transition-colors duration-500 ${darkMode ? 'bg-[#060b14] text-slate-100' : 'bg-[#f4f7f9] text-slate-900'}`}>
+          <div className="fixed inset-0 pointer-events-none z-0 overflow-hidden">
+            <div
+              className={`absolute inset-0 bg-[size:36px_36px] ${
+                darkMode
+                  ? 'bg-[linear-gradient(to_right,rgba(255,255,255,0.035)_1px,transparent_1px),linear-gradient(to_bottom,rgba(255,255,255,0.035)_1px,transparent_1px)]'
+                  : 'bg-[linear-gradient(to_right,rgba(15,23,42,0.045)_1px,transparent_1px),linear-gradient(to_bottom,rgba(15,23,42,0.045)_1px,transparent_1px)]'
+              }`}
+            />
+            <div className="absolute -top-24 left-1/4 w-[420px] h-[420px] rounded-full blur-3xl bg-teal-400/20" />
+            <div className="absolute bottom-0 right-10 w-[440px] h-[440px] rounded-full blur-3xl bg-emerald-400/15" />
+          </div>
 
-          <div className="flex-1 flex flex-col lg:flex-row p-4 max-w-6xl w-full mx-auto gap-8 items-start justify-center mt-6 relative z-10">
-            <div className={`w-full lg:w-80 p-6 rounded-3xl border shadow-xl h-fit ${surfaceCard}`}>
-              <h3 className="font-black mb-4 uppercase text-xs tracking-wider text-center text-emerald-500">Tiến trình</h3>
-              <div className="grid grid-cols-2 gap-3">
+          {renderFloatingTopBar(`Match Arena • Vòng ${currentIndex + 1}/${totalRounds} • ${formattedSeconds}s`)}
+
+          <div className="flex-1 flex flex-col lg:flex-row p-4 md:p-6 max-w-6xl w-full mx-auto gap-6 items-start justify-center mt-2 relative z-10">
+            {/* CỘT TRÁI: TIẾN TRÌNH VÒNG + KỶ LỤC TỐC ĐỘ */}
+            <div className={`w-full lg:w-80 p-5 rounded-3xl border shadow-xl h-fit flex flex-col gap-4 ${surfaceCard}`}>
+              <div className="flex items-center justify-between">
+                <h3 className="font-black uppercase text-xs tracking-wider text-emerald-500">🔗 Các Vòng Đấu</h3>
+                {matchCombo >= 2 && (
+                  <span className="text-[11px] font-black px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-400 border border-amber-400/40 animate-pulse">
+                    🔥 Combo x{matchCombo}
+                  </span>
+                )}
+              </div>
+
+              <div className="grid grid-cols-2 gap-2.5">
                 {Array.from({ length: totalRounds }).map((_, i) => {
                   const isCompleted = matchRoundCompletion.includes(i);
                   const isCurrent = currentIndex === i;
+                  const bestTime = matchBestTimes[i];
 
                   let btnStyle = darkMode
-                    ? 'bg-white/5 text-slate-300 hover:bg-white/15'
-                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200';
-                  if (isCurrent) btnStyle = 'bg-emerald-500 text-slate-950 shadow-md scale-[1.02]';
-                  else if (isCompleted) btnStyle = 'bg-emerald-500/20 text-emerald-400 border border-emerald-400/30';
+                    ? 'bg-white/5 text-slate-300 border-white/10 hover:bg-white/15'
+                    : 'bg-slate-100 text-slate-600 border-slate-200 hover:bg-slate-200';
+                  if (isCurrent) {
+                    btnStyle = 'bg-gradient-to-r from-emerald-400 to-teal-500 text-slate-950 border-emerald-300 shadow-md scale-[1.02] font-black';
+                  } else if (isCompleted) {
+                    btnStyle = 'bg-emerald-500/20 text-emerald-400 border-emerald-400/35';
+                  }
 
                   return (
                     <button
                       key={i}
                       onClick={() => goToMatchRound(i)}
-                      className={`py-3 rounded-xl font-bold text-xs transition-all flex items-center justify-center gap-2 cursor-pointer ${btnStyle}`}
+                      className={`py-3 px-2.5 rounded-2xl font-bold text-xs border transition-all flex flex-col items-center justify-center gap-0.5 cursor-pointer ${btnStyle}`}
                     >
-                      {isCompleted && !isCurrent && <span>✅</span>} Vòng {i + 1}
+                      <div className="flex items-center gap-1">
+                        {isCompleted && !isCurrent && <span>✅</span>}
+                        <span>Vòng {i + 1}</span>
+                      </div>
+                      {bestTime && (
+                        <span className={`text-[10px] font-mono ${isCurrent ? 'text-slate-900 font-extrabold' : 'text-amber-400'}`}>
+                          🏆 {bestTime}s
+                        </span>
+                      )}
                     </button>
                   );
                 })}
               </div>
+
+              {/* Thanh công cụ hỗ trợ trên bàn cờ */}
+              <div className={`pt-3 border-t flex flex-col gap-2 ${darkMode ? 'border-white/10' : 'border-slate-100'}`}>
+                <button
+                  onClick={handleTriggerMatchHint}
+                  className={`w-full py-2.5 px-3 rounded-xl text-xs font-black border transition cursor-pointer flex items-center justify-center gap-1.5 ${
+                    darkMode
+                      ? 'bg-amber-500/15 border-amber-400/30 text-amber-300 hover:bg-amber-500 hover:text-slate-950'
+                      : 'bg-amber-50 border-amber-200 text-amber-700 hover:bg-amber-100'
+                  }`}
+                >
+                  <span>💡</span>
+                  <span>Gợi ý 1 cặp trên bàn</span>
+                </button>
+
+                <button
+                  onClick={handleShuffleMatchBoard}
+                  className={`w-full py-2 px-3 rounded-xl text-xs font-extrabold border transition cursor-pointer flex items-center justify-center gap-1.5 ${
+                    darkMode
+                      ? 'bg-white/5 border-white/10 text-slate-300 hover:bg-white/15'
+                      : 'bg-slate-100 border-slate-200 text-slate-700 hover:bg-slate-200'
+                  }`}
+                >
+                  <span>🔀</span>
+                  <span>Xáo lại vị trí</span>
+                </button>
+              </div>
             </div>
 
+            {/* CỘT PHẢI: BÀN CỜ NỐI CẶP SPEEDRUN */}
             <div className="flex-1 w-full max-w-4xl flex flex-col gap-4">
-              <div className={`p-4 rounded-2xl shadow-sm border mb-2 flex justify-between items-center ${surfaceCard}`}>
-                <span className={`font-bold text-xs sm:text-sm ${headingText}`}>
-                  Đang lật: Vòng {currentIndex + 1} / {totalRounds}
-                </span>
-                <span className="text-xs font-extrabold text-emerald-400 bg-emerald-500/15 px-3 py-1 rounded-full">
-                  Ghép từ Anh - Nghĩa Việt
-                </span>
+              {/* Thanh chỉ số Speedrun Timer + Kỷ lục + Chú thích màu EN/VI */}
+              <div className={`p-4 rounded-2xl shadow-sm border flex flex-wrap justify-between items-center gap-3 ${surfaceCard}`}>
+                <div className="flex items-center gap-3">
+                  <span className={`font-black text-xs sm:text-sm ${headingText}`}>
+                    Vòng {currentIndex + 1}/{totalRounds}
+                  </span>
+                  <span className="text-xs font-extrabold text-emerald-400 bg-emerald-500/15 px-2.5 py-1 rounded-full">
+                    Đã ghép: {matchedPairsCount}/{totalPairsInRound} cặp
+                  </span>
+                </div>
+
+                <div className="flex items-center gap-3">
+                  <div className="flex items-center gap-1.5 text-xs font-mono font-black px-3 py-1 rounded-xl bg-slate-500/15">
+                    <span>⏱️</span>
+                    <span className="text-cyan-400">{formattedSeconds}s</span>
+                  </div>
+                  {currentRoundBest && (
+                    <div className="text-xs font-mono font-black px-3 py-1 rounded-xl bg-amber-500/15 text-amber-400 border border-amber-400/30">
+                      🏆 Kỷ lục: {currentRoundBest}s
+                    </div>
+                  )}
+                </div>
               </div>
 
+              {/* Lưới các thẻ bài EN / VI */}
               <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3.5 w-full">
                 {matchCards.map((card) => {
                   const isSelected = selectedCards.some((c) => c.uniqueId === card.uniqueId);
                   const isMatched = matchedCards.includes(card.uniqueId);
                   const isCorrect = correctCards.includes(card.uniqueId);
                   const isWrong = wrongCards.includes(card.uniqueId);
+                  const isHinted = matchHintPairIds.includes(card.uniqueId);
+                  const isWord = card.type === 'word';
+
                   let cls = darkMode
-                    ? 'bg-slate-900/80 border-white/10 text-slate-100 hover:border-amber-400/60'
-                    : 'bg-white border-slate-200 text-slate-700 hover:border-amber-300';
-                  if (isSelected) cls = 'bg-amber-500/20 border-amber-400 text-amber-300 shadow';
-                  if (isCorrect) cls = 'bg-emerald-500/20 border-emerald-400 text-emerald-300 shadow-md';
-                  if (isWrong) cls = 'bg-rose-500/20 border-rose-500 text-rose-300';
+                    ? isWord
+                      ? 'bg-slate-900/90 border-emerald-500/25 text-white hover:border-emerald-400'
+                      : 'bg-slate-900/75 border-sky-500/25 text-slate-200 hover:border-sky-400'
+                    : isWord
+                    ? 'bg-white border-emerald-200 text-slate-900 hover:border-emerald-400'
+                    : 'bg-sky-50/50 border-sky-200 text-slate-700 hover:border-sky-400';
+
+                  if (isHinted && !isSelected) {
+                    cls = 'bg-amber-500/25 border-amber-400 text-amber-300 animate-pulse shadow-lg shadow-amber-500/20';
+                  }
+                  if (isSelected) cls = 'bg-amber-500/20 border-amber-400 text-amber-300 shadow-md scale-[1.03]';
+                  if (isCorrect) cls = 'bg-emerald-500/25 border-emerald-400 text-emerald-300 shadow-lg scale-[1.03]';
+                  if (isWrong) cls = 'bg-rose-500/25 border-rose-500 text-rose-300 animate-bounce';
 
                   return (
                     <div
                       key={card.uniqueId}
                       onClick={() => handleCardClick(card)}
-                      className={`h-28 rounded-2xl p-3 flex items-center justify-center text-center font-bold text-sm border-2 cursor-pointer select-none transition-all duration-300 ${
+                      className={`relative h-28 rounded-2xl p-3 flex flex-col items-center justify-center text-center font-bold text-sm border-2 cursor-pointer select-none transition-all duration-200 ${
                         isMatched ? 'opacity-0 scale-75 pointer-events-none' : 'hover:scale-[1.02]'
                       } ${cls}`}
                     >
-                      <span className="line-clamp-3 leading-relaxed">{card.content}</span>
+                      <span
+                        className={`absolute top-2 left-2.5 text-[9px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded ${
+                          isWord
+                            ? 'bg-emerald-500/15 text-emerald-400'
+                            : 'bg-sky-500/15 text-sky-400'
+                        }`}
+                      >
+                        {isWord ? 'EN 🔊' : 'VI'}
+                      </span>
+                      <span className={`line-clamp-3 leading-relaxed mt-2 ${isWord ? 'font-black text-base' : 'text-xs sm:text-sm'}`}>
+                        {card.content}
+                      </span>
                     </div>
                   );
                 })}
