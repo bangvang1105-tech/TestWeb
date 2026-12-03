@@ -1,6 +1,7 @@
 import './globals.css';
 import { Roboto } from 'next/font/google';
 import LaserCursorOverlay from '@/components/LaserCursorOverlay';
+import AudioMoodBar from '@/components/AudioMoodBar';
 
 const roboto = Roboto({
   weight: ['400', '500', '700', '900'],
@@ -18,6 +19,7 @@ export default function RootLayout({ children }) {
     <html lang="vi">
       <body className={roboto.className}>
         <LaserCursorOverlay />
+        <AudioMoodBar />
         {children}
       </body>
     </html>

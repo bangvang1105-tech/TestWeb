@@ -5,6 +5,7 @@ import { useSearchParams, useRouter } from 'next/navigation';
 import { Roboto } from 'next/font/google';
 import { db } from '@/firebase';
 import { doc, getDoc, setDoc } from 'firebase/firestore';
+import { soundEngine } from '@/utils/soundEffects';
 
 const roboto = Roboto({
   weight: ['400', '500', '700', '900'],
@@ -171,8 +172,7 @@ function GrammarContent() {
   const [loading, setLoading] = useState(true);
   const [iframeLoading, setIframeLoading] = useState(true);
 
-  // Giao diện Studio: Cinema Mode, Dark Mode, Tabs cột phải & Ghi chú
-  const [darkMode, setDarkMode] = useState(false);
+  const [darkMode, setDarkMode] = useState(true);
   const [cinemaMode, setCinemaMode] = useState(false);
   const [rightTab, setRightTab] = useState('cheatsheet'); // 'cheatsheet' | 'notes'
   const [noteText, setNoteText] = useState('');
@@ -190,18 +190,16 @@ function GrammarContent() {
     setActiveMode(searchParams.get('mode') || 'video');
   }, [searchParams]);
 
-  // Khôi phục giao diện Sáng/Đêm & Ghi chú bài học từ localStorage
   useEffect(() => {
     if (typeof window !== 'undefined') {
       const savedTheme = localStorage.getItem('homeDarkMode');
-      if (savedTheme === 'true') setDarkMode(true);
+      if (savedTheme !== null) setDarkMode(savedTheme === 'true');
 
       const savedNote = localStorage.getItem(`grammar_note_${topic.id}`) || '';
       setNoteText(savedNote);
     }
   }, [topic.id]);
 
-  // Nạp dữ liệu bài giảng từ Firestore
   useEffect(() => {
     if (!topicId) return;
     async function fetchLessonData() {
@@ -223,7 +221,6 @@ function GrammarContent() {
     fetchLessonData();
   }, [topicId]);
 
-  // Tự động đánh dấu trạng thái in_progress
   useEffect(() => {
     async function markInProgress() {
       if (!CURRENT_USER_ID || loading) return;
@@ -259,15 +256,18 @@ function GrammarContent() {
   };
 
   const handleInsertChip = (chip) => {
+    soundEngine.playFlip();
     const updated = noteText ? `${noteText}${noteText.endsWith('\n') || noteText.endsWith(' ') ? '' : ' '}${chip}` : chip;
     handleNoteChange(updated);
   };
 
   const handleSwitchTopic = (newTopicId) => {
+    soundEngine.playFlip();
     router.push(`/grammar?mode=${activeMode}&topic=${newTopicId}`);
   };
 
   const handleSwitchMode = (newMode) => {
+    soundEngine.playFlip();
     setActiveMode(newMode);
     setIframeLoading(true);
     router.replace(`/grammar?mode=${newMode}&topic=${topic.id}`);
@@ -290,140 +290,156 @@ function GrammarContent() {
         console.error(err);
       }
     }
+    soundEngine.playVictory();
     setShowCompleteModal(true);
   };
 
   const goToSurvivalPractice = () => {
     router.push(`/exercise?part=grammar_practice_${topic.id}`);
   };
-
   const surfaceCard = darkMode
-    ? 'bg-slate-900/90 border-white/10 text-slate-100'
-    : 'bg-white border-slate-200/80 text-slate-800';
+    ? 'bg-slate-900/80 border-white/10 text-slate-100 backdrop-blur-xl'
+    : 'bg-white/95 border-slate-200/90 text-slate-800 backdrop-blur-md';
 
   const mutedText = darkMode ? 'text-slate-400' : 'text-slate-500';
 
   return (
     <div
-      className={`${roboto.className} min-h-screen flex flex-col transition-colors duration-300 ${
+      className={`${roboto.className} min-h-screen flex flex-col relative overflow-x-hidden transition-colors duration-300 ${
         darkMode ? 'bg-[#060b14] text-slate-100' : 'bg-[#f4f7f9] text-slate-900'
       }`}
     >
-      {/* HEADER PHÒNG HỌC THÔNG MINH */}
-      <header
-        className={`sticky top-0 z-40 border-b px-4 md:px-6 py-3 flex flex-wrap items-center justify-between gap-3 backdrop-blur-xl ${
-          darkMode ? 'bg-slate-950/85 border-white/10' : 'bg-white/90 border-slate-200/80 shadow-xs'
-        }`}
-      >
-        <div className="flex items-center gap-3">
-          <button
-            onClick={() => router.push('/home')}
-            className={`px-3 py-1.5 rounded-xl text-xs font-extrabold transition cursor-pointer ${
-              darkMode
-                ? 'bg-white/10 text-slate-200 hover:bg-white/20'
-                : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-            }`}
-          >
-            ← Trang chủ
-          </button>
+      {/* LỚP NỀN LƯỚI TỌA ĐỘ & CỰC QUANG ĐỒNG BỘ TOÀN HỆ THỐNG */}
+      <div className="fixed inset-0 pointer-events-none z-0 overflow-hidden">
+        <div
+          className={`absolute inset-0 bg-[size:36px_36px] ${
+            darkMode
+              ? 'bg-[linear-gradient(to_right,rgba(255,255,255,0.035)_1px,transparent_1px),linear-gradient(to_bottom,rgba(255,255,255,0.035)_1px,transparent_1px)]'
+              : 'bg-[linear-gradient(to_right,rgba(15,23,42,0.045)_1px,transparent_1px),linear-gradient(to_bottom,rgba(15,23,42,0.045)_1px,transparent_1px)]'
+          }`}
+        />
+        <div className="absolute -top-24 left-1/4 w-[420px] h-[420px] rounded-full blur-3xl bg-emerald-400/20" />
+        <div className="absolute bottom-0 right-10 w-[440px] h-[440px] rounded-full blur-3xl bg-cyan-400/15" />
+      </div>
 
-          <div className="hidden sm:block h-5 w-px bg-slate-300/40" />
-
-          {/* Dropdown chọn nhanh 13 chuyên đề */}
-          <div className="flex items-center gap-2">
-            <span className="text-[11px] font-black uppercase px-2.5 py-1 rounded-lg bg-emerald-500/15 text-emerald-500">
-              Bài {topic.id}/13
-            </span>
-            <select
-              value={topic.id}
-              onChange={(e) => handleSwitchTopic(e.target.value)}
-              className={`text-xs sm:text-sm font-black rounded-xl px-3 py-1.5 border outline-none cursor-pointer transition ${
+      {/* FLOATING GLASS HEADER PHÒNG HỌC THÔNG MINH */}
+      <header className="sticky top-3 mx-3 md:mx-6 z-40">
+        <div
+          className={`rounded-2xl border px-3.5 md:px-5 py-2.5 flex flex-wrap items-center justify-between gap-3 backdrop-blur-2xl shadow-lg ${
+            darkMode
+              ? 'bg-slate-900/80 border-emerald-400/25 shadow-black/30'
+              : 'bg-white/90 border-slate-200/90 shadow-slate-200/50'
+          }`}
+        >
+          <div className="flex items-center gap-3">
+            <button
+              onClick={() => router.push('/home')}
+              className={`px-3 py-1.5 rounded-xl text-xs font-extrabold border transition cursor-pointer ${
                 darkMode
-                  ? 'bg-slate-900 border-white/15 text-white focus:border-emerald-400'
-                  : 'bg-slate-50 border-slate-200 text-slate-800 focus:border-emerald-500'
+                  ? 'bg-white/10 border-white/10 text-slate-200 hover:bg-white/20'
+                  : 'bg-slate-100 border-slate-200 text-slate-600 hover:bg-slate-200'
               }`}
             >
-              {GRAMMAR_TOPICS.map((t) => (
-                <option key={t.id} value={t.id}>
-                  Bài {t.id}: {t.title} ({t.subtitle})
-                </option>
-              ))}
-            </select>
-          </div>
-        </div>
+              ← Trang chủ
+            </button>
 
-        {/* CỤM ĐIỀU KHIỂN: CHUYỂN VIDEO/SLIDE + CINEMA MODE + DARK MODE */}
-        <div className="flex items-center gap-2">
-          {/* Chuyển nhanh Video / Slide */}
-          <div className={`flex p-1 rounded-xl border ${darkMode ? 'bg-slate-900 border-white/10' : 'bg-slate-100 border-slate-200'}`}>
-            <button
-              onClick={() => handleSwitchMode('video')}
-              className={`px-3 py-1 rounded-lg text-xs font-extrabold transition cursor-pointer ${
-                activeMode === 'video'
-                  ? 'bg-emerald-600 text-white shadow-xs'
-                  : darkMode
-                  ? 'text-slate-400 hover:text-white'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              📺 Video
-            </button>
-            <button
-              onClick={() => handleSwitchMode('slide')}
-              className={`px-3 py-1 rounded-lg text-xs font-extrabold transition cursor-pointer ${
-                activeMode === 'slide'
-                  ? 'bg-emerald-600 text-white shadow-xs'
-                  : darkMode
-                  ? 'text-slate-400 hover:text-white'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              📊 Slide
-            </button>
+            <div className="hidden sm:block h-5 w-px bg-slate-400/30" />
+
+            {/* Dropdown chọn nhanh 13 chuyên đề */}
+            <div className="flex items-center gap-2">
+              <span className="text-[11px] font-black uppercase px-2.5 py-1 rounded-lg bg-emerald-500/15 text-emerald-500 border border-emerald-400/25">
+                Bài {topic.id}/13
+              </span>
+              <select
+                value={topic.id}
+                onChange={(e) => handleSwitchTopic(e.target.value)}
+                className={`text-xs sm:text-sm font-black rounded-xl px-3 py-1.5 border outline-none cursor-pointer transition ${
+                  darkMode
+                    ? 'bg-slate-950/90 border-white/15 text-white focus:border-emerald-400'
+                    : 'bg-slate-50 border-slate-200 text-slate-800 focus:border-emerald-500'
+                }`}
+              >
+                {GRAMMAR_TOPICS.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    Bài {t.id}: {t.title} ({t.subtitle})
+                  </option>
+                ))}
+              </select>
+            </div>
           </div>
 
-          {/* Nút bật/tắt Cinema Mode */}
-          <button
-            onClick={() => setCinemaMode(!cinemaMode)}
-            title="Phóng rộng màn hình trình chiếu"
-            className={`hidden lg:flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-extrabold border transition cursor-pointer ${
-              cinemaMode
-                ? 'bg-amber-500/20 border-amber-400/40 text-amber-400'
-                : darkMode
-                ? 'bg-white/5 border-white/10 text-slate-300 hover:bg-white/10'
-                : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
-            }`}
-          >
-            <span>🎬</span>
-            <span>{cinemaMode ? 'Thu gọn' : 'Cinema Mode'}</span>
-          </button>
+          {/* CỤM ĐIỀU KHIỂN: CHUYỂN VIDEO/SLIDE + CINEMA MODE + DARK MODE */}
+          <div className="flex items-center gap-2">
+            <div className={`flex p-1 rounded-xl border ${darkMode ? 'bg-slate-950/70 border-white/10' : 'bg-slate-100 border-slate-200'}`}>
+              <button
+                onClick={() => handleSwitchMode('video')}
+                className={`px-3 py-1 rounded-lg text-xs font-extrabold transition cursor-pointer ${
+                  activeMode === 'video'
+                    ? 'bg-gradient-to-r from-emerald-500 to-teal-500 text-slate-950 shadow-xs'
+                    : darkMode
+                    ? 'text-slate-400 hover:text-white'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                📺 Video
+              </button>
+              <button
+                onClick={() => handleSwitchMode('slide')}
+                className={`px-3 py-1 rounded-lg text-xs font-extrabold transition cursor-pointer ${
+                  activeMode === 'slide'
+                    ? 'bg-gradient-to-r from-emerald-500 to-teal-500 text-slate-950 shadow-xs'
+                    : darkMode
+                    ? 'text-slate-400 hover:text-white'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                📊 Slide
+              </button>
+            </div>
 
-          {/* Nút Sáng / Đêm */}
-          <button
-            onClick={() => {
-              const next = !darkMode;
-              setDarkMode(next);
-              localStorage.setItem('homeDarkMode', String(next));
-            }}
-            className={`p-2 rounded-xl border text-xs font-bold transition cursor-pointer ${
-              darkMode
-                ? 'bg-white/10 border-white/15 text-amber-300'
-                : 'bg-white border-slate-200 text-slate-600'
-            }`}
-            title="Đổi giao diện Sáng / Đêm"
-          >
-            {darkMode ? '☀️' : '🌙'}
-          </button>
+            <button
+              onClick={() => {
+                soundEngine.playFlip();
+                setCinemaMode(!cinemaMode);
+              }}
+              title="Phóng rộng màn hình trình chiếu"
+              className={`hidden lg:flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-extrabold border transition cursor-pointer ${
+                cinemaMode
+                  ? 'bg-amber-500/20 border-amber-400/40 text-amber-400'
+                  : darkMode
+                  ? 'bg-white/5 border-white/10 text-slate-300 hover:bg-white/10'
+                  : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
+              }`}
+            >
+              <span>🎬</span>
+              <span>{cinemaMode ? 'Thu gọn' : 'Cinema Mode'}</span>
+            </button>
+
+            <button
+              onClick={() => {
+                const next = !darkMode;
+                setDarkMode(next);
+                localStorage.setItem('homeDarkMode', String(next));
+              }}
+              className={`p-2 rounded-xl border text-xs font-bold transition cursor-pointer ${
+                darkMode
+                  ? 'bg-white/10 border-white/15 text-amber-300'
+                  : 'bg-white border-slate-200 text-slate-600'
+              }`}
+              title="Đổi giao diện Sáng / Đêm"
+            >
+              {darkMode ? '☀️' : '🌙'}
+            </button>
+          </div>
         </div>
       </header>
 
       {/* KHÔNG GIAN HỌC TẬP CHÍNH */}
-      <main className="flex-1 max-w-7xl w-full mx-auto p-4 md:p-6 flex flex-col gap-5">
+      <main className="relative z-10 flex-1 max-w-7xl w-full mx-auto p-4 md:p-6 mt-2 flex flex-col gap-5">
         <div className={`grid grid-cols-1 ${cinemaMode ? 'lg:grid-cols-1' : 'lg:grid-cols-12'} gap-6 items-start`}>
           {/* CỘT TRÁI: MÀN HÌNH TRÌNH CHIẾU BÀI GIẢNG */}
           <div className={`${cinemaMode ? 'lg:col-span-12' : 'lg:col-span-8'} flex flex-col gap-4`}>
-            <div className={`rounded-3xl border p-3 sm:p-4 shadow-lg transition-all ${surfaceCard}`}>
-              {/* Tiêu đề chuyên đề bên trên khung chiếu */}
+            <div className={`rounded-3xl border p-3 sm:p-4 shadow-xl transition-all ${surfaceCard}`}>
               <div className="flex flex-wrap items-center justify-between gap-2 px-2 pb-3">
                 <div>
                   <h1 className="text-base sm:text-lg font-black tracking-tight">
@@ -432,7 +448,6 @@ function GrammarContent() {
                   <p className={`text-xs font-medium ${mutedText}`}>Chuyên đề tiếng Anh TOEIC: {topic.subtitle}</p>
                 </div>
 
-                {/* Điều hướng Bài trước / Bài sau */}
                 <div className="flex items-center gap-2">
                   <button
                     disabled={!prevTopic}
@@ -455,7 +470,6 @@ function GrammarContent() {
                 </div>
               </div>
 
-              {/* Khung Iframe trình chiếu */}
               <div className={`w-full rounded-2xl overflow-hidden bg-slate-950 relative ${cinemaMode ? 'h-[520px] sm:h-[620px]' : 'h-[360px] sm:h-[480px]'}`}>
                 {loading ? (
                   <div className="w-full h-full flex flex-col items-center justify-center gap-3 text-slate-400 text-xs font-bold">
@@ -508,7 +522,7 @@ function GrammarContent() {
             </div>
 
             {/* THANH HÀNH ĐỘNG HOÀN THÀNH BÀI HỌC */}
-            <div className={`rounded-3xl border p-5 flex flex-col sm:flex-row gap-4 items-center justify-between shadow-sm ${surfaceCard}`}>
+            <div className={`rounded-3xl border p-5 flex flex-col sm:flex-row gap-4 items-center justify-between shadow-md ${surfaceCard}`}>
               <div className="text-center sm:text-left">
                 <div className="inline-flex items-center gap-1.5 text-[10px] font-black uppercase tracking-wider text-emerald-500 bg-emerald-500/15 px-2.5 py-0.5 rounded-full mb-1">
                   <span>⚡ Bước tiếp theo</span>
@@ -541,24 +555,29 @@ function GrammarContent() {
           </div>
 
           {/* CỘT PHẢI: STUDY DOCK (TÓM TẮT CÔNG THỨC + SỔ TAY GHI CHÚ) */}
-          <div className={`${cinemaMode ? 'lg:col-span-12' : 'lg:col-span-4'} rounded-3xl border p-5 shadow-lg flex flex-col gap-4 ${surfaceCard}`}>
-            {/* Tab chuyển đổi Công thức / Sổ tay */}
-            <div className={`grid grid-cols-2 p-1 rounded-2xl border ${darkMode ? 'bg-slate-950 border-white/10' : 'bg-slate-100 border-slate-200'}`}>
+          <div className={`${cinemaMode ? 'lg:col-span-12' : 'lg:col-span-4'} rounded-3xl border p-5 shadow-xl flex flex-col gap-4 ${surfaceCard}`}>
+            <div className={`grid grid-cols-2 p-1 rounded-2xl border ${darkMode ? 'bg-slate-950/70 border-white/10' : 'bg-slate-100 border-slate-200'}`}>
               <button
-                onClick={() => setRightTab('cheatsheet')}
+                onClick={() => {
+                  soundEngine.playFlip();
+                  setRightTab('cheatsheet');
+                }}
                 className={`py-2 rounded-xl text-xs font-black transition cursor-pointer ${
                   rightTab === 'cheatsheet'
-                    ? 'bg-emerald-600 text-white shadow-xs'
+                    ? 'bg-gradient-to-r from-emerald-500 to-teal-500 text-slate-950 shadow-xs'
                     : mutedText
                 }`}
               >
                 🧠 Công thức vàng
               </button>
               <button
-                onClick={() => setRightTab('notes')}
+                onClick={() => {
+                  soundEngine.playFlip();
+                  setRightTab('notes');
+                }}
                 className={`py-2 rounded-xl text-xs font-black transition cursor-pointer ${
                   rightTab === 'notes'
-                    ? 'bg-emerald-600 text-white shadow-xs'
+                    ? 'bg-gradient-to-r from-emerald-500 to-teal-500 text-slate-950 shadow-xs'
                     : mutedText
                 }`}
               >
@@ -566,7 +585,6 @@ function GrammarContent() {
               </button>
             </div>
 
-            {/* NỘI DUNG TAB 1: TÓM TẮT CÔNG THỨC & BẪY TOEIC */}
             {rightTab === 'cheatsheet' ? (
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
@@ -608,7 +626,6 @@ function GrammarContent() {
                 </div>
               </div>
             ) : (
-              /* NỘI DUNG TAB 2: SỔ TAY GHI CHÚ CÁ NHÂN */
               <div className="flex flex-col gap-3">
                 <div className="flex items-center justify-between">
                   <span className={`text-[11px] font-extrabold uppercase tracking-wider ${mutedText}`}>
@@ -621,7 +638,6 @@ function GrammarContent() {
                   )}
                 </div>
 
-                {/* Các nút chèn nhanh công thức */}
                 <div className="flex flex-wrap gap-1.5">
                   {QUICK_NOTE_CHIPS.map((chip) => (
                     <button
@@ -646,7 +662,7 @@ function GrammarContent() {
                   placeholder={`Ghi lại công thức, ví dụ hoặc mẹo giải nhanh của Bài ${topic.id}: ${topic.title} tại đây...\n(Hệ thống tự động lưu trên trình duyệt của bạn)`}
                   className={`w-full rounded-2xl border p-3.5 text-xs sm:text-sm leading-relaxed outline-none transition resize-none ${
                     darkMode
-                      ? 'bg-slate-950 border-white/10 text-slate-100 placeholder-slate-600 focus:border-emerald-400'
+                      ? 'bg-slate-950/80 border-white/10 text-slate-100 placeholder-slate-600 focus:border-emerald-400'
                       : 'bg-slate-50 border-slate-200 text-slate-800 placeholder-slate-400 focus:bg-white focus:border-emerald-500'
                   }`}
                 />
