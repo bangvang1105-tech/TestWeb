@@ -5,6 +5,7 @@ import { useSearchParams, useRouter } from 'next/navigation';
 import { Roboto } from 'next/font/google';
 import { db } from '@/firebase';
 import { doc, getDoc, setDoc } from 'firebase/firestore';
+import { soundEngine } from '@/utils/soundEffects';
 
 const roboto = Roboto({
   weight: ['400', '500', '700', '900'],
@@ -103,7 +104,6 @@ function generateMatchCardsForRound(fullPool, roundIndex, itemsPerRound = 10) {
   return shuffleArray(generatedCards);
 }
 
-// Tô sáng từ khóa tiếng Anh bên trong câu ví dụ
 function renderHighlightedExample(sentence, targetWord, onLightBg = false) {
   if (!sentence || !targetWord) return sentence;
   const escaped = targetWord.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -143,7 +143,7 @@ function VocabularyContent() {
   const [error, setError] = useState(null);
 
   // States cho Sân Khấu Tiêu Điểm (Spotlight Stage - mode === 'learn')
-  const [learnViewMode, setLearnViewMode] = useState('stage'); // 'stage' | 'list'
+  const [learnViewMode, setLearnViewMode] = useState('stage');
   const [stageIndex, setStageIndex] = useState(0);
   const [searchTerm, setSearchTerm] = useState('');
   const [blurMeanings, setBlurMeanings] = useState(false);
@@ -174,7 +174,7 @@ function VocabularyContent() {
   const [fiftyFiftyLeft, setFiftyFiftyLeft] = useState(2);
   const [audioHintLeft, setAudioHintLeft] = useState(2);
 
-  // States nâng cao cho Tìm Cặp (Match Arena)
+  // States cho Tìm Cặp (Match Arena)
   const [matchCards, setMatchCards] = useState([]);
   const [selectedCards, setSelectedCards] = useState([]);
   const [matchedCards, setMatchedCards] = useState([]);
@@ -182,18 +182,18 @@ function VocabularyContent() {
   const [correctCards, setCorrectCards] = useState([]);
   const [isChecking, setIsChecking] = useState(false);
   const [matchRoundCompletion, setMatchRoundCompletion] = useState([]);
-  const [matchElapsed, setMatchElapsed] = useState(0); // tính bằng 0.1s
-  const [matchBestTimes, setMatchBestTimes] = useState({}); // { [roundIdx]: bestSeconds }
+  const [matchElapsed, setMatchElapsed] = useState(0);
+  const [matchBestTimes, setMatchBestTimes] = useState({});
   const [matchCombo, setMatchCombo] = useState(0);
   const [lastMatchTimestamp, setLastMatchTimestamp] = useState(0);
   const [matchHintPairIds, setMatchHintPairIds] = useState([]);
 
-  // States nâng cao cho Nghe Từ (Audio Radar Studio)
+  // States cho Nghe Từ (Audio Radar Studio)
   const [userAnswer, setUserAnswer] = useState('');
   const [listenChecked, setListenChecked] = useState(false);
   const [listenResult, setListenResult] = useState(null);
   const [voiceAccent, setVoiceAccent] = useState('en-US');
-  const [listenResultsMap, setListenResultsMap] = useState({}); // { [idx]: 'correct' | 'wrong' }
+  const [listenResultsMap, setListenResultsMap] = useState({});
   const [listenCombo, setListenCombo] = useState(0);
   const [listenHintCount, setListenHintCount] = useState(0);
   const [autoPlayOnNextListen, setAutoPlayOnNextListen] = useState(true);
@@ -256,6 +256,11 @@ function VocabularyContent() {
         }
       } else {
         setMatchBestTimes({});
+      }
+
+      // Kích hoạt tải trước danh sách giọng đọc của trình duyệt
+      if (window.speechSynthesis) {
+        window.speechSynthesis.getVoices();
       }
     }
   }, [topicId]);
@@ -470,7 +475,15 @@ function VocabularyContent() {
 
       if (e.code === 'Space') {
         e.preventDefault();
-        setIsFlipped((prev) => !prev);
+        setIsFlipped((prev) => {
+          const next = !prev;
+          soundEngine.playFlip();
+          const origIdx = fcDeck[fcPos] ?? 0;
+          if (next && words[origIdx]?.word) {
+            playAudio(words[origIdx].word, 'word');
+          }
+          return next;
+        });
       } else if (e.key === '1') {
         e.preventDefault();
         handleRateFlashcard('again');
@@ -483,6 +496,7 @@ function VocabularyContent() {
       } else if (e.key === 'ArrowLeft') {
         e.preventDefault();
         if (fcPos > 0) {
+          soundEngine.playFlip();
           setIsFlipped(false);
           setFcPos((p) => p - 1);
         }
@@ -491,7 +505,7 @@ function VocabularyContent() {
 
     window.addEventListener('keydown', handleFcKey);
     return () => window.removeEventListener('keydown', handleFcKey);
-  }, [mode, fcDeck, fcPos, showCompleteModal, fcRatings, fcCombo]);
+  }, [mode, fcDeck, fcPos, showCompleteModal, fcRatings, fcCombo, words]);
 
   // Phím tắt bàn phím cho Quiz Arena
   useEffect(() => {
@@ -563,6 +577,7 @@ function VocabularyContent() {
   useEffect(() => {
     if (mode !== 'typer' || isTyperFinished || loading || shuffledPool.length === 0) return;
     if (timeLeft === 0) {
+      soundEngine.playWrong();
       handleNextTyperWord();
       return;
     }
@@ -586,6 +601,7 @@ function VocabularyContent() {
   }, [mode, isGameOver, loading, shuffledPool, currentIndex, gameScore]);
 
   const handleWordCrash = () => {
+    soundEngine.playWrong();
     setGameHealth((prevHealth) => {
       const nextHealth = prevHealth - 1;
       if (nextHealth <= 0) {
@@ -617,6 +633,7 @@ function VocabularyContent() {
     setGameInput(val);
     const target = shuffledPool[currentIndex]?.word.toLowerCase().trim();
     if (val.toLowerCase().trim() === target) {
+      soundEngine.playCorrect(gameScore + 1);
       setLaserEffect(true);
       setGameScore((p) => p + 1);
       setTimeout(() => {
@@ -629,24 +646,41 @@ function VocabularyContent() {
   };
 
   const playAudio = (text, type = 'word', idKey = null, onEndCallback = null, customAccent = null, customRate = null) => {
-    if (typeof window === 'undefined' || !window.speechSynthesis) {
+    if (typeof window === 'undefined' || !window.speechSynthesis || !text) {
       if (onEndCallback) onEndCallback();
       return;
     }
-    window.speechSynthesis.cancel();
-    const utterance = new SpeechSynthesisUtterance(text);
-    utterance.lang = customAccent || voiceAccent;
-    utterance.rate = customRate || (type === 'word' ? 0.9 : 0.88);
-    if (idKey) setSpeakingId(idKey);
-    utterance.onend = () => {
+    try {
+      window.speechSynthesis.cancel();
+      const targetLang = customAccent || voiceAccent || 'en-US';
+      const utterance = new SpeechSynthesisUtterance(text);
+      utterance.lang = targetLang;
+      utterance.volume = 1;
+      utterance.rate = customRate || (type === 'word' ? 0.92 : 0.88);
+
+      // Chủ động chọn voice tiếng Anh tốt nhất trên máy (tránh lỗi im lặng trên Windows/Chrome)
+      const voices = window.speechSynthesis.getVoices();
+      if (voices && voices.length > 0) {
+        const exactVoice =
+          voices.find((v) => v.lang.toLowerCase() === targetLang.toLowerCase()) ||
+          voices.find((v) => v.lang.toLowerCase().startsWith('en'));
+        if (exactVoice) utterance.voice = exactVoice;
+      }
+
+      if (idKey) setSpeakingId(idKey);
+      utterance.onend = () => {
+        setSpeakingId(null);
+        if (onEndCallback) onEndCallback();
+      };
+      utterance.onerror = () => {
+        setSpeakingId(null);
+        if (onEndCallback) onEndCallback();
+      };
+      window.speechSynthesis.speak(utterance);
+    } catch {
       setSpeakingId(null);
       if (onEndCallback) onEndCallback();
-    };
-    utterance.onerror = () => {
-      setSpeakingId(null);
-      if (onEndCallback) onEndCallback();
-    };
-    window.speechSynthesis.speak(utterance);
+    }
   };
 
   const filteredWords = useMemo(() => {
@@ -700,6 +734,7 @@ function VocabularyContent() {
   };
 
   const toggleMasteredWord = (wordKey) => {
+    soundEngine.playCorrect(1);
     setMasteredWords((prev) => {
       const updated = { ...prev, [wordKey]: !prev[wordKey] };
       if (!updated[wordKey]) delete updated[wordKey];
@@ -723,11 +758,17 @@ function VocabularyContent() {
     }
 
     if (rating === 'known') {
+      soundEngine.playCorrect(fcCombo + 1);
       const nextCombo = fcCombo + 1;
       setFcCombo(nextCombo);
       if (nextCombo > fcMaxCombo) setFcMaxCombo(nextCombo);
       setFcSwipeDir('right');
+    } else if (rating === 'hard') {
+      soundEngine.playFlip();
+      setFcCombo(0);
+      setFcSwipeDir('left');
     } else {
+      soundEngine.playWrong();
       setFcCombo(0);
       setFcSwipeDir('left');
     }
@@ -752,6 +793,7 @@ function VocabularyContent() {
   };
 
   const handleShuffleFlashcards = () => {
+    soundEngine.playFlip();
     const shuffled = shuffleArray(words.map((_, i) => i));
     setFcDeck(shuffled);
     setFcPos(0);
@@ -760,6 +802,7 @@ function VocabularyContent() {
   };
 
   const handleReviewUnlearnedFlashcards = () => {
+    soundEngine.playFlip();
     const unlearnedIndices = words.map((_, i) => i).filter((i) => fcRatings[i] !== 'known');
     if (unlearnedIndices.length === 0) return;
     setFcDeck(shuffleArray(unlearnedIndices));
@@ -783,12 +826,14 @@ function VocabularyContent() {
     }));
 
     if (isRight) {
+      soundEngine.playCorrect(quizCombo + 1);
       const nextCombo = quizCombo + 1;
       const multiplier = nextCombo >= 5 ? 3 : nextCombo >= 3 ? 2 : 1;
       setQuizScore((p) => p + 1);
       setQuizCombo(nextCombo);
       setQuizXp((p) => p + 15 * multiplier);
     } else {
+      soundEngine.playWrong();
       setQuizCombo(0);
     }
 
@@ -801,6 +846,7 @@ function VocabularyContent() {
 
   const handleUseFiftyFifty = () => {
     if (fiftyFiftyLeft <= 0 || quizChecked) return;
+    soundEngine.playFlip();
     const currentQ = quizQuestions[currentIndex];
     if (!currentQ) return;
 
@@ -819,6 +865,7 @@ function VocabularyContent() {
   };
 
   const handleReviewWrongQuiz = () => {
+    soundEngine.playFlip();
     const wrongQuestions = quizQuestions.filter((_, idx) => quizResults[idx] && !quizResults[idx].isCorrect);
     if (wrongQuestions.length === 0) return;
     setQuizQuestions(shuffleArray(wrongQuestions));
@@ -833,6 +880,7 @@ function VocabularyContent() {
 
   // --- CÁC HÀM ĐIỀU KHIỂN MATCH ARENA ---
   const handleTriggerMatchHint = () => {
+    soundEngine.playFlip();
     const remaining = matchCards.filter((c) => !matchedCards.includes(c.uniqueId));
     if (remaining.length < 2) return;
     const targetPairId = remaining[0].pairId;
@@ -842,6 +890,7 @@ function VocabularyContent() {
   };
 
   const handleShuffleMatchBoard = () => {
+    soundEngine.playFlip();
     setSelectedCards([]);
     setMatchCards((prev) => shuffleArray([...prev]));
   };
@@ -850,6 +899,7 @@ function VocabularyContent() {
     const totalElements = mode === 'match' ? Math.ceil(words.length / 10) : words.length;
     const scoreToSave = finalScore !== null ? finalScore : totalElements;
     setCompletedScoreDisplay({ score: scoreToSave, total: totalElements });
+    soundEngine.playVictory();
 
     if (CURRENT_USER_ID) {
       try {
@@ -919,15 +969,18 @@ function VocabularyContent() {
     setListenResultsMap((prev) => ({ ...prev, [currentIndex]: resStr }));
 
     if (isRight) {
+      soundEngine.playCorrect(listenCombo + 1);
       setListenCombo((p) => p + 1);
       playAudio(shuffledPool[currentIndex]?.word, 'word', 'listen_wave');
     } else {
+      soundEngine.playWrong();
       setListenCombo(0);
     }
   };
 
   const handleRevealListenLetter = () => {
     if (listenChecked) return;
+    soundEngine.playFlip();
     const targetWord = shuffledPool[currentIndex]?.word || '';
     if (!targetWord) return;
     const nextHint = Math.min(targetWord.length, listenHintCount + 1);
@@ -941,6 +994,7 @@ function VocabularyContent() {
     setTyperInput(val);
     const target = shuffledPool[currentIndex]?.word.toLowerCase().trim();
     if (val.toLowerCase().trim() === target) {
+      soundEngine.playCorrect(typerScore + 1);
       setTyperScore((p) => p + 1);
       handleNextTyperWord();
     }
@@ -956,7 +1010,7 @@ function VocabularyContent() {
   const handleCardClick = (card) => {
     if (isChecking || matchedCards.includes(card.uniqueId) || selectedCards.some((c) => c.uniqueId === card.uniqueId)) return;
 
-    // Phát âm tức thì khi bấm vào thẻ tiếng Anh
+    soundEngine.playFlip();
     if (card.type === 'word') {
       playAudio(card.content, 'word', `match_${card.uniqueId}`);
     }
@@ -969,6 +1023,7 @@ function VocabularyContent() {
       const [first, second] = newSelection;
 
       if (first.pairId === second.pairId && first.type !== second.type) {
+        soundEngine.playCorrect(matchCombo + 1);
         const now = Date.now();
         if (now - lastMatchTimestamp <= 3500) {
           setMatchCombo((p) => p + 1);
@@ -983,7 +1038,6 @@ function VocabularyContent() {
             const updated = [...prev, first.uniqueId, second.uniqueId];
 
             if (updated.length === matchCards.length) {
-              // Lưu kỷ lục thời gian nhanh nhất của vòng vừa hoàn thành
               const finishedSec = Number((matchElapsed / 10).toFixed(1));
               setMatchBestTimes((prevBest) => {
                 const oldBest = prevBest[currentIndex];
@@ -1019,6 +1073,7 @@ function VocabularyContent() {
           setIsChecking(false);
         }, 280);
       } else {
+        soundEngine.playWrong();
         setMatchCombo(0);
         setWrongCards([first.uniqueId, second.uniqueId]);
         setTimeout(() => {
@@ -1031,6 +1086,7 @@ function VocabularyContent() {
   };
 
   const handleSwitchMode = (newMode) => {
+    soundEngine.playFlip();
     router.replace(`/vocabulary?mode=${newMode}&topic=${topicId}`);
   };
 
@@ -1261,6 +1317,7 @@ function VocabularyContent() {
                       key={origIdx}
                       title={w.word}
                       onClick={() => {
+                        soundEngine.playFlip();
                         const foundPos = fcDeck.findIndex((dIdx) => dIdx === origIdx);
                         setIsFlipped(false);
                         if (foundPos >= 0) {
@@ -1293,6 +1350,7 @@ function VocabularyContent() {
 
                   <button
                     onClick={() => {
+                      soundEngine.playFlip();
                       setIsFlipped(false);
                       setFcReverse((prev) => !prev);
                     }}
@@ -1353,7 +1411,14 @@ function VocabularyContent() {
                 />
 
                 <div
-                  onClick={() => setIsFlipped(!isFlipped)}
+                  onClick={() => {
+                    const nextFlip = !isFlipped;
+                    setIsFlipped(nextFlip);
+                    soundEngine.playFlip();
+                    if (nextFlip && currentCard?.word) {
+                      playAudio(currentCard.word, 'word');
+                    }
+                  }}
                   style={{
                     transform:
                       fcSwipeDir === 'right'
@@ -1437,7 +1502,7 @@ function VocabularyContent() {
                         )}
                       </div>
 
-                      <span className={`text-[11px] font-bold relative z-10 ${subText}`}>👆 Chạm vào thẻ hoặc nhấn Space để lật xem đáp án</span>
+                      <span className={`text-[11px] font-bold relative z-10 ${subText}`}>👆 Chạm vào thẻ hoặc nhấn Space để lật & nghe phát âm</span>
                     </div>
 
                     <div className="absolute inset-0 w-full h-full rounded-[2rem] bg-gradient-to-br from-emerald-600 via-teal-600 to-cyan-700 text-white shadow-2xl p-7 flex flex-col items-center justify-between text-center [backface-visibility:hidden] [transform:rotateY(180deg)] border-2 border-emerald-300/40">
@@ -1559,7 +1624,6 @@ function VocabularyContent() {
           {renderFloatingTopBar(`Audio Radar Studio • Đúng ${correctListenCount}/${shuffledPool.length}`)}
 
           <div className="flex-1 flex flex-col lg:flex-row p-4 md:p-6 max-w-6xl w-full mx-auto gap-6 items-start justify-center mt-2 relative z-10">
-            {/* CỘT TRÁI: BẢNG CÂU NGHE & CÀI ĐẶT PHÒNG THU */}
             <div className={`w-full lg:w-80 p-5 rounded-3xl border shadow-xl h-fit flex flex-col gap-4 ${surfaceCard}`}>
               <div className="flex items-center justify-between">
                 <h3 className="font-black uppercase text-xs tracking-wider text-emerald-500">🎧 Danh Sách Câu ({shuffledPool.length})</h3>
@@ -1615,14 +1679,12 @@ function VocabularyContent() {
               </div>
             </div>
 
-            {/* CỘT PHẢI: TRẠM SÓNG ÂM THANH ĐỘNG + NHẬP CHÍNH TẢ */}
             <div className="flex-1 max-w-xl w-full flex flex-col items-center gap-5">
               <div className={`w-full rounded-[2rem] border shadow-2xl p-6 sm:p-8 flex flex-col items-center gap-5 text-center relative overflow-hidden ${surfaceCard}`}>
                 <span className={`pointer-events-none absolute -right-2 -top-5 text-7xl font-black tracking-tighter select-none ${darkMode ? 'text-white/[0.035]' : 'text-slate-900/[0.04]'}`}>
                   L{String(currentIndex + 1).padStart(2, '0')}
                 </span>
 
-                {/* Nút phát âm chính kèm Sóng âm 5 cột */}
                 <div className="flex flex-col items-center gap-3 relative z-10">
                   <button
                     onClick={() => playAudio(currentListenWord?.word, 'word', 'listen_wave')}
@@ -1648,7 +1710,6 @@ function VocabularyContent() {
                     <span className="text-[10px] font-black uppercase tracking-wider">Nghe từ</span>
                   </button>
 
-                  {/* Thanh chọn Giọng Mỹ / Giọng Anh / Nghe chậm / Nghe cả câu */}
                   <div className="flex flex-wrap items-center justify-center gap-2 mt-1">
                     <button
                       type="button"
@@ -1714,7 +1775,6 @@ function VocabularyContent() {
                   </div>
                 </div>
 
-                {/* Gợi ý nghĩa & số chữ cái */}
                 <div className={`w-full rounded-2xl p-4 border relative z-10 ${darkMode ? 'bg-white/5 border-white/10' : 'bg-slate-50 border-slate-200'}`}>
                   <div className="text-sm sm:text-base font-black text-emerald-400">{currentListenWord?.meaning}</div>
                   <div className={`text-[11px] font-mono font-bold mt-1 ${subText}`}>
@@ -1723,7 +1783,6 @@ function VocabularyContent() {
                   </div>
                 </div>
 
-                {/* Câu ngữ cảnh */}
                 <p className={`italic text-xs sm:text-sm leading-relaxed relative z-10 ${subText}`}>
                   &ldquo;
                   {listenChecked
@@ -1732,7 +1791,6 @@ function VocabularyContent() {
                   &rdquo;
                 </p>
 
-                {/* Ô nhập chính tả + Nút mở chữ cái gợi ý */}
                 <div className="w-full flex flex-col gap-2.5 relative z-10">
                   <input
                     ref={listenInputRef}
@@ -2113,7 +2171,6 @@ function VocabularyContent() {
           {renderFloatingTopBar(`Match Arena • Vòng ${currentIndex + 1}/${totalRounds} • ${formattedSeconds}s`)}
 
           <div className="flex-1 flex flex-col lg:flex-row p-4 md:p-6 max-w-6xl w-full mx-auto gap-6 items-start justify-center mt-2 relative z-10">
-            {/* CỘT TRÁI: TIẾN TRÌNH VÒNG + KỶ LỤC TỐC ĐỘ */}
             <div className={`w-full lg:w-80 p-5 rounded-3xl border shadow-xl h-fit flex flex-col gap-4 ${surfaceCard}`}>
               <div className="flex items-center justify-between">
                 <h3 className="font-black uppercase text-xs tracking-wider text-emerald-500">🔗 Các Vòng Đấu</h3>
@@ -2159,7 +2216,6 @@ function VocabularyContent() {
                 })}
               </div>
 
-              {/* Thanh công cụ hỗ trợ trên bàn cờ */}
               <div className={`pt-3 border-t flex flex-col gap-2 ${darkMode ? 'border-white/10' : 'border-slate-100'}`}>
                 <button
                   onClick={handleTriggerMatchHint}
@@ -2187,9 +2243,7 @@ function VocabularyContent() {
               </div>
             </div>
 
-            {/* CỘT PHẢI: BÀN CỜ NỐI CẶP SPEEDRUN */}
             <div className="flex-1 w-full max-w-4xl flex flex-col gap-4">
-              {/* Thanh chỉ số Speedrun Timer + Kỷ lục + Chú thích màu EN/VI */}
               <div className={`p-4 rounded-2xl shadow-sm border flex flex-wrap justify-between items-center gap-3 ${surfaceCard}`}>
                 <div className="flex items-center gap-3">
                   <span className={`font-black text-xs sm:text-sm ${headingText}`}>
@@ -2213,7 +2267,6 @@ function VocabularyContent() {
                 </div>
               </div>
 
-              {/* Lưới các thẻ bài EN / VI */}
               <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3.5 w-full">
                 {matchCards.map((card) => {
                   const isSelected = selectedCards.some((c) => c.uniqueId === card.uniqueId);
