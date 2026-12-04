@@ -1,5 +1,6 @@
 ﻿import './globals.css';
 import AudioMoodBar from '@/components/AudioMoodBar';
+import LaserCursorOverlay from '@/components/LaserCursorOverlay';
 
 export const metadata = {
   title: 'TOEIC Thầy Băng — Arena 990',
@@ -18,6 +19,7 @@ export default function RootLayout({ children }) {
         />
       </head>
       <body style={{ fontFamily: "'Roboto', sans-serif" }}>
+        <LaserCursorOverlay />
         {children}
         <AudioMoodBar />
       </body>
