@@ -1,17 +1,11 @@
-'use client';
+﻿'use client';
 
 import React, { Suspense, useState, useEffect, useRef, useMemo } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
-import { Roboto } from 'next/font/google';
 import { db } from '@/firebase';
 import { doc, getDoc, setDoc } from 'firebase/firestore';
 import Papa from 'papaparse';
 
-const roboto = Roboto({
-  weight: ['400', '500', '700', '900'],
-  subsets: ['vietnamese'],
-  display: 'swap',
-});
 
 const LISTENING_PARTS_NAV = [
   { key: 'dictation_p1', label: 'Part 1', icon: '🖼️' },
@@ -358,7 +352,7 @@ function ExerciseContent() {
 
   if (loading) {
     return (
-      <div className={`${roboto.className} min-h-screen flex flex-col items-center justify-center gap-3 text-xs font-bold ${darkMode ? 'bg-[#060b14] text-slate-400' : 'bg-[#f4f7f9] text-slate-500'}`}>
+      <div className={`min-h-screen flex flex-col items-center justify-center gap-3 text-xs font-bold ${darkMode ? 'bg-[#060b14] text-slate-400' : 'bg-[#f4f7f9] text-slate-500'}`}>
         <div className="w-9 h-9 border-4 border-emerald-400 border-t-transparent rounded-full animate-spin" />
         <span>Đang nạp dữ liệu luyện tập từ Google Sheets...</span>
       </div>
@@ -367,7 +361,7 @@ function ExerciseContent() {
 
   if (data.length === 0) {
     return (
-      <div className={`${roboto.className} min-h-screen flex flex-col items-center justify-center p-6 text-center gap-4 ${darkMode ? 'bg-[#060b14] text-slate-200' : 'bg-[#f4f7f9] text-slate-800'}`}>
+      <div className={`min-h-screen flex flex-col items-center justify-center p-6 text-center gap-4 ${darkMode ? 'bg-[#060b14] text-slate-200' : 'bg-[#f4f7f9] text-slate-800'}`}>
         <span className="text-4xl">⚠️</span>
         <h3 className="text-lg font-black">Không tìm thấy dữ liệu bài tập cho mục này</h3>
         <p className={`text-xs max-w-md ${subText}`}>Vui lòng kiểm tra cấu hình link Google Sheets trong Firestore (`exercise_lessons/{partKey}`).</p>
@@ -990,7 +984,7 @@ function ExerciseContent() {
   };
 
   return (
-    <div className={`${roboto.className} min-h-screen flex flex-col antialiased relative overflow-x-hidden transition-colors duration-500 ${darkMode ? 'bg-[#060b14] text-slate-100' : 'bg-[#f4f7f9] text-slate-900'}`}>
+    <div className={`min-h-screen flex flex-col antialiased relative overflow-x-hidden transition-colors duration-500 ${darkMode ? 'bg-[#060b14] text-slate-100' : 'bg-[#f4f7f9] text-slate-900'}`}>
       {/* LỚP NỀN LƯỚI TỌA ĐỘ & CỰC QUANG */}
       <div className="fixed inset-0 pointer-events-none z-0 overflow-hidden">
         <div

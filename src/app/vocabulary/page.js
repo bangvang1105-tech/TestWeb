@@ -1,18 +1,12 @@
-'use client';
+﻿'use client';
 
 import { Suspense, useState, useEffect, useRef, useMemo } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
-import { Roboto } from 'next/font/google';
 import { db } from '@/firebase';
 import { doc, getDoc, setDoc } from 'firebase/firestore';
 import { soundEngine } from '@/utils/soundEffects';
 import { ConfettiBurst, FloatingXpBadge } from '@/components/CelebrationOverlay';
 
-const roboto = Roboto({
-  weight: ['400', '500', '700', '900'],
-  subsets: ['vietnamese'],
-  display: 'swap',
-});
 
 const VOCAB_TOPICS = [
   { id: 1, title: 'Hợp đồng & Đàm phán', subtitle: 'Contracts', icon: '🤝' },
@@ -1229,7 +1223,7 @@ function VocabularyContent() {
 
   if (loading) {
     return (
-      <div className={`${roboto.className} min-h-screen flex flex-col items-center justify-center gap-3 text-xs font-bold ${darkMode ? 'bg-[#060b14] text-slate-400' : 'bg-[#f4f7f9] text-slate-500'}`}>
+      <div className={`min-h-screen flex flex-col items-center justify-center gap-3 text-xs font-bold ${darkMode ? 'bg-[#060b14] text-slate-400' : 'bg-[#f4f7f9] text-slate-500'}`}>
         <div className="w-9 h-9 border-4 border-emerald-400 border-t-transparent rounded-full animate-spin" />
         <span>Đang nạp dữ liệu từ vựng từ Google Sheets...</span>
       </div>
@@ -1238,7 +1232,7 @@ function VocabularyContent() {
 
   if (error) {
     return (
-      <div className={`${roboto.className} min-h-screen flex flex-col items-center justify-center p-6 text-center gap-4 ${darkMode ? 'bg-[#060b14] text-slate-200' : 'bg-[#f4f7f9] text-slate-800'}`}>
+      <div className={`min-h-screen flex flex-col items-center justify-center p-6 text-center gap-4 ${darkMode ? 'bg-[#060b14] text-slate-200' : 'bg-[#f4f7f9] text-slate-800'}`}>
         <span className="text-4xl">⚠️</span>
         <h3 className="text-lg font-black">Không thể tải danh sách từ vựng</h3>
         <p className={`text-xs max-w-md ${subText}`}>{error}</p>
@@ -1261,7 +1255,7 @@ function VocabularyContent() {
       const deckPct = fcDeck.length > 0 ? Math.min(100, Math.round(((fcPos + 1) / fcDeck.length) * 100)) : 0;
 
       return (
-        <div className={`${roboto.className} min-h-screen flex flex-col antialiased relative overflow-x-hidden transition-colors duration-500 ${darkMode ? 'bg-[#060b14] text-slate-100' : 'bg-[#f4f7f9] text-slate-900'}`}>
+        <div className={`min-h-screen flex flex-col antialiased relative overflow-x-hidden transition-colors duration-500 ${darkMode ? 'bg-[#060b14] text-slate-100' : 'bg-[#f4f7f9] text-slate-900'}`}>
           <div className="fixed inset-0 pointer-events-none z-0 overflow-hidden">
             <div
               className={`absolute inset-0 bg-[size:36px_36px] ${
@@ -1615,7 +1609,7 @@ function VocabularyContent() {
       const correctListenCount = Object.values(listenResultsMap).filter((v) => v === 'correct').length;
 
       return (
-        <div className={`${roboto.className} min-h-screen flex flex-col antialiased relative overflow-x-hidden transition-colors duration-500 ${darkMode ? 'bg-[#060b14] text-slate-100' : 'bg-[#f4f7f9] text-slate-900'}`}>
+        <div className={`min-h-screen flex flex-col antialiased relative overflow-x-hidden transition-colors duration-500 ${darkMode ? 'bg-[#060b14] text-slate-100' : 'bg-[#f4f7f9] text-slate-900'}`}>
           <div className="fixed inset-0 pointer-events-none z-0 overflow-hidden">
             <div
               className={`absolute inset-0 bg-[size:36px_36px] ${
@@ -1901,7 +1895,7 @@ function VocabularyContent() {
       const multiplier = quizCombo >= 5 ? 3 : quizCombo >= 3 ? 2 : 1;
 
       return (
-        <div className={`${roboto.className} min-h-screen flex flex-col antialiased relative overflow-x-hidden transition-colors duration-500 ${darkMode ? 'bg-[#060b14] text-slate-100' : 'bg-[#f4f7f9] text-slate-900'}`}>
+        <div className={`min-h-screen flex flex-col antialiased relative overflow-x-hidden transition-colors duration-500 ${darkMode ? 'bg-[#060b14] text-slate-100' : 'bg-[#f4f7f9] text-slate-900'}`}>
           <div className="fixed inset-0 pointer-events-none z-0 overflow-hidden">
             <div
               className={`absolute inset-0 bg-[size:36px_36px] ${
@@ -2162,7 +2156,7 @@ function VocabularyContent() {
       const totalPairsInRound = Math.floor(matchCards.length / 2);
 
       return (
-        <div className={`${roboto.className} min-h-screen flex flex-col antialiased relative overflow-x-hidden transition-colors duration-500 ${darkMode ? 'bg-[#060b14] text-slate-100' : 'bg-[#f4f7f9] text-slate-900'}`}>
+        <div className={`min-h-screen flex flex-col antialiased relative overflow-x-hidden transition-colors duration-500 ${darkMode ? 'bg-[#060b14] text-slate-100' : 'bg-[#f4f7f9] text-slate-900'}`}>
           <div className="fixed inset-0 pointer-events-none z-0 overflow-hidden">
             <div
               className={`absolute inset-0 bg-[size:36px_36px] ${
@@ -2346,7 +2340,7 @@ function VocabularyContent() {
       const maskedTyperSentence = currentTyperWord?.example.replace(new RegExp(`\\b${currentTyperWord?.word}\\b`, 'gi'), '_____');
 
       return (
-        <div className={`${roboto.className} min-h-screen flex flex-col antialiased relative overflow-x-hidden ${darkMode ? 'bg-[#060b14] text-slate-100' : 'bg-[#f4f7f9] text-slate-900'}`}>
+        <div className={`min-h-screen flex flex-col antialiased relative overflow-x-hidden ${darkMode ? 'bg-[#060b14] text-slate-100' : 'bg-[#f4f7f9] text-slate-900'}`}>
           {renderFloatingTopBar(`Đua tốc độ phản xạ • Từ ${currentIndex + 1}/${shuffledPool.length}`)}
 
           <div className="flex-1 max-w-xl w-full mx-auto p-4 flex flex-col justify-center gap-6 relative z-10 animate-arena-in">
@@ -2427,7 +2421,7 @@ function VocabularyContent() {
         : currentActiveTarget?.example;
 
       return (
-        <div className={`${roboto.className} min-h-screen flex flex-col antialiased relative overflow-x-hidden select-none transition-colors duration-500 ${darkMode ? 'bg-[#060b14] text-slate-100' : 'bg-[#f4f7f9] text-slate-900'}`}>
+        <div className={`min-h-screen flex flex-col antialiased relative overflow-x-hidden select-none transition-colors duration-500 ${darkMode ? 'bg-[#060b14] text-slate-100' : 'bg-[#f4f7f9] text-slate-900'}`}>
           <div className="fixed inset-0 pointer-events-none z-0 overflow-hidden">
             <div
               className={`absolute inset-0 bg-[size:36px_36px] ${
@@ -2534,7 +2528,7 @@ function VocabularyContent() {
       const isMeaningHidden = blurMeanings && !stageRevealed;
 
       return (
-        <div className={`${roboto.className} min-h-screen flex flex-col relative overflow-x-hidden transition-colors duration-500 ${darkMode ? 'bg-[#060b14] text-slate-100' : 'bg-[#f4f7f9] text-slate-900'}`}>
+        <div className={`min-h-screen flex flex-col relative overflow-x-hidden transition-colors duration-500 ${darkMode ? 'bg-[#060b14] text-slate-100' : 'bg-[#f4f7f9] text-slate-900'}`}>
           <div className="fixed inset-0 pointer-events-none z-0 overflow-hidden">
             <div
               className={`absolute inset-0 bg-[size:36px_36px] ${

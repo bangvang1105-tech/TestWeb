@@ -1,18 +1,12 @@
-'use client';
+﻿'use client';
 
 import { useSearchParams, useRouter } from 'next/navigation';
 import { useEffect, useState, useRef, Suspense } from 'react';
-import { Roboto } from 'next/font/google';
 import { db } from '@/firebase';
 import { collection, getDocs, doc, getDoc, query, setDoc } from 'firebase/firestore';
 import { soundEngine } from '@/utils/soundEffects';
 import ScorecardModal from '@/components/ScorecardModal';
 
-const roboto = Roboto({
-  weight: ['400', '500', '700', '900'],
-  subsets: ['vietnamese'],
-  display: 'swap',
-});
 
 const getPartByQuestionId = (id) => {
   const numId = parseInt(id);
@@ -287,7 +281,7 @@ function ExamContent() {
 
   if (loading) {
     return (
-      <div className={`${roboto.className} h-screen flex flex-col items-center justify-center gap-3 ${darkMode ? 'bg-[#060b14] text-slate-300' : 'bg-[#f4f7f9] text-slate-600'}`}>
+      <div className={`h-screen flex flex-col items-center justify-center gap-3 ${darkMode ? 'bg-[#060b14] text-slate-300' : 'bg-[#f4f7f9] text-slate-600'}`}>
         <div className="w-11 h-11 border-4 border-emerald-400 border-t-transparent rounded-full animate-spin" />
         <p className="text-xs font-black tracking-widest uppercase">Đang nạp phòng thi chuẩn IIG...</p>
       </div>
@@ -326,7 +320,7 @@ function ExamContent() {
   };
 
   return (
-    <div className={`${roboto.className} h-screen flex flex-col relative overflow-hidden transition-colors duration-300 ${darkMode ? 'bg-[#060b14] text-slate-100' : 'bg-[#f4f7f9] text-slate-900'}`}>
+    <div className={`h-screen flex flex-col relative overflow-hidden transition-colors duration-300 ${darkMode ? 'bg-[#060b14] text-slate-100' : 'bg-[#f4f7f9] text-slate-900'}`}>
       {/* LỚP NỀN LƯỚI TỌA ĐỘ & CỰC QUANG */}
       <div className="fixed inset-0 pointer-events-none z-0 overflow-hidden">
         <div

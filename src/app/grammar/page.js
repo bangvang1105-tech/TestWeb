@@ -1,17 +1,11 @@
-'use client';
+﻿'use client';
 
 import { Suspense, useState, useEffect } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
-import { Roboto } from 'next/font/google';
 import { db } from '@/firebase';
 import { doc, getDoc, setDoc } from 'firebase/firestore';
 import { soundEngine } from '@/utils/soundEffects';
 
-const roboto = Roboto({
-  weight: ['400', '500', '700', '900'],
-  subsets: ['vietnamese'],
-  display: 'swap',
-});
 
 const GRAMMAR_TOPICS = [
   {
@@ -305,7 +299,7 @@ function GrammarContent() {
 
   return (
     <div
-      className={`${roboto.className} min-h-screen flex flex-col relative overflow-x-hidden transition-colors duration-300 ${
+      className={`min-h-screen flex flex-col relative overflow-x-hidden transition-colors duration-300 ${
         darkMode ? 'bg-[#060b14] text-slate-100' : 'bg-[#f4f7f9] text-slate-900'
       }`}
     >

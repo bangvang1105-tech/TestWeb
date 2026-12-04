@@ -1,26 +1,25 @@
-import './globals.css';
-import { Roboto } from 'next/font/google';
-import LaserCursorOverlay from '@/components/LaserCursorOverlay';
+﻿import './globals.css';
 import AudioMoodBar from '@/components/AudioMoodBar';
-
-const roboto = Roboto({
-  weight: ['400', '500', '700', '900'],
-  subsets: ['vietnamese'],
-  display: 'swap',
-});
 
 export const metadata = {
   title: 'TOEIC Thầy Băng — Arena 990',
-  description: 'Hệ thống luyện thi TOEIC tương tác',
+  description: 'Nền tảng luyện thi TOEIC thực chiến',
 };
 
 export default function RootLayout({ children }) {
   return (
     <html lang="vi">
-      <body className={roboto.className}>
-        <LaserCursorOverlay />
-        <AudioMoodBar />
+      <head>
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
+        <link
+          href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700;900&display=swap"
+          rel="stylesheet"
+        />
+      </head>
+      <body style={{ fontFamily: "'Roboto', sans-serif" }}>
         {children}
+        <AudioMoodBar />
       </body>
     </html>
   );

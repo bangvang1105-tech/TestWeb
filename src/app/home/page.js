@@ -1,18 +1,12 @@
-'use client';
+﻿'use client';
 
 import { useState, useEffect, useRef, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
-import { Roboto } from 'next/font/google';
 import { db } from '@/firebase';
 import { collection, getDocs, doc, getDoc, setDoc, query, orderBy, limit } from 'firebase/firestore';
 import ArenaShopAndBadgesModal, { AVATAR_FRAMES } from '@/components/ArenaShopAndBadges';
 import { soundEngine } from '@/utils/soundEffects';
 
-const roboto = Roboto({
-  weight: ['400', '500', '700', '900'],
-  subsets: ['vietnamese'],
-  display: 'swap',
-});
 
 const VOCAB_TOPICS = [
   { id: 1, title: 'Hợp đồng & Đàm phán', subtitle: 'Contracts', icon: '🤝', wordsCount: '40 từ', sampleWords: 'abide by • agreement • stipulation' },
@@ -2715,7 +2709,7 @@ export default function HomePage() {
       onMouseMove={handleGlobalMouseMove}
       className={`min-h-screen flex flex-col pb-16 md:pb-0 relative overflow-x-hidden transition-colors duration-500 ${
         darkMode ? 'bg-[#060b14] text-slate-100' : 'bg-[#f4f7f9] text-slate-900'
-      } ${roboto.className}`}
+      } `}
     >
       <style jsx global>{`
         @keyframes auroraFloat {
