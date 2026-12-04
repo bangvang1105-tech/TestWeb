@@ -6,6 +6,7 @@ import { Roboto } from 'next/font/google';
 import { db } from '@/firebase';
 import { doc, getDoc, setDoc } from 'firebase/firestore';
 import { soundEngine } from '@/utils/soundEffects';
+import { ConfettiBurst, FloatingXpBadge } from '@/components/CelebrationOverlay';
 
 const roboto = Roboto({
   weight: ['400', '500', '700', '900'],
@@ -217,6 +218,12 @@ function VocabularyContent() {
 
   const [showCompleteModal, setShowCompleteModal] = useState(false);
   const [completedScoreDisplay, setCompletedScoreDisplay] = useState(null);
+  const [floatingXpText, setFloatingXpText] = useState('');
+
+  const triggerFloatingXp = (label) => {
+    setFloatingXpText(label);
+    setTimeout(() => setFloatingXpText(''), 950);
+  };
 
   const CURRENT_USER_ID = typeof window !== 'undefined' ? localStorage.getItem('userId') : null;
 
@@ -258,7 +265,6 @@ function VocabularyContent() {
         setMatchBestTimes({});
       }
 
-      // Kích hoạt tải trước danh sách giọng đọc của trình duyệt
       if (window.speechSynthesis) {
         window.speechSynthesis.getVoices();
       }
@@ -274,7 +280,6 @@ function VocabularyContent() {
     };
   }, [mode, topicId]);
 
-  // NẠP DỮ LIỆU GOOGLE SHEETS CSV TỪ COLLECTION `vocab_lessons`
   useEffect(() => {
     if (!topicId) return;
 
@@ -408,7 +413,6 @@ function VocabularyContent() {
     fetchAndParseExcelData();
   }, [topicId, mode, isResume, CURRENT_USER_ID]);
 
-  // Đồng hồ bấm giờ Speedrun cho chế độ Tìm Cặp (Match Arena)
   useEffect(() => {
     if (mode !== 'match' || loading || showCompleteModal || matchCards.length === 0) return;
     if (matchedCards.length === matchCards.length) return;
@@ -419,7 +423,6 @@ function VocabularyContent() {
     return () => clearInterval(timer);
   }, [mode, loading, showCompleteModal, matchCards, matchedCards]);
 
-  // Tự động phát âm khi chuyển câu trong Audio Radar Studio (mode === 'listen')
   useEffect(() => {
     if (mode !== 'listen' || loading || shuffledPool.length === 0 || !autoPlayOnNextListen) return;
     const item = shuffledPool[currentIndex];
@@ -432,7 +435,6 @@ function VocabularyContent() {
     return () => clearTimeout(t);
   }, [mode, currentIndex, loading, shuffledPool, autoPlayOnNextListen]);
 
-  // Phím tắt bàn phím cho Sân Khấu Tiêu Điểm (mode === 'learn')
   useEffect(() => {
     if (mode !== 'learn' || learnViewMode !== 'stage' || words.length === 0) return;
 
@@ -466,7 +468,6 @@ function VocabularyContent() {
     return () => window.removeEventListener('keydown', handleKey);
   }, [mode, learnViewMode, words, stageIndex, masteredWords]);
 
-  // Phím tắt bàn phím cho Flashcards 3D
   useEffect(() => {
     if (mode !== 'flashcard' || fcDeck.length === 0 || showCompleteModal) return;
 
@@ -507,7 +508,6 @@ function VocabularyContent() {
     return () => window.removeEventListener('keydown', handleFcKey);
   }, [mode, fcDeck, fcPos, showCompleteModal, fcRatings, fcCombo, words]);
 
-  // Phím tắt bàn phím cho Quiz Arena
   useEffect(() => {
     if (mode !== 'quiz' || quizQuestions.length === 0 || showCompleteModal) return;
 
@@ -590,7 +590,7 @@ function VocabularyContent() {
     const speedFactor = 0.5 + gameScore * 0.05;
     gameLoopRef.current = setInterval(() => {
       setWordYPos((prevY) => {
-        if (prevY >= 82) {
+        if (prevY >= 78) {
           handleWordCrash();
           return 0;
         }
@@ -634,6 +634,7 @@ function VocabularyContent() {
     const target = shuffledPool[currentIndex]?.word.toLowerCase().trim();
     if (val.toLowerCase().trim() === target) {
       soundEngine.playCorrect(gameScore + 1);
+      triggerFloatingXp('+10 XP 🎯');
       setLaserEffect(true);
       setGameScore((p) => p + 1);
       setTimeout(() => {
@@ -658,7 +659,6 @@ function VocabularyContent() {
       utterance.volume = 1;
       utterance.rate = customRate || (type === 'word' ? 0.92 : 0.88);
 
-      // Chủ động chọn voice tiếng Anh tốt nhất trên máy (tránh lỗi im lặng trên Windows/Chrome)
       const voices = window.speechSynthesis.getVoices();
       if (voices && voices.length > 0) {
         const exactVoice =
@@ -735,6 +735,7 @@ function VocabularyContent() {
 
   const toggleMasteredWord = (wordKey) => {
     soundEngine.playCorrect(1);
+    triggerFloatingXp('✓ Đã thuộc +5 XP');
     setMasteredWords((prev) => {
       const updated = { ...prev, [wordKey]: !prev[wordKey] };
       if (!updated[wordKey]) delete updated[wordKey];
@@ -745,7 +746,6 @@ function VocabularyContent() {
     });
   };
 
-  // --- CÁC HÀM ĐIỀU KHIỂN FLASHCARDS 3D ---
   const handleRateFlashcard = (rating) => {
     if (fcDeck.length === 0) return;
     const origIdx = fcDeck[fcPos];
@@ -759,6 +759,7 @@ function VocabularyContent() {
 
     if (rating === 'known') {
       soundEngine.playCorrect(fcCombo + 1);
+      triggerFloatingXp('+10 XP 🔥');
       const nextCombo = fcCombo + 1;
       setFcCombo(nextCombo);
       if (nextCombo > fcMaxCombo) setFcMaxCombo(nextCombo);
@@ -810,7 +811,6 @@ function VocabularyContent() {
     setIsFlipped(false);
   };
 
-  // --- CÁC HÀM ĐIỀU KHIỂN QUIZ ARENA ---
   const handleInstantQuizSelect = (chosenWord) => {
     if (quizChecked) return;
     const currentQ = quizQuestions[currentIndex];
@@ -829,9 +829,11 @@ function VocabularyContent() {
       soundEngine.playCorrect(quizCombo + 1);
       const nextCombo = quizCombo + 1;
       const multiplier = nextCombo >= 5 ? 3 : nextCombo >= 3 ? 2 : 1;
+      const earned = 15 * multiplier;
+      triggerFloatingXp(`+${earned} XP ⚡`);
       setQuizScore((p) => p + 1);
       setQuizCombo(nextCombo);
-      setQuizXp((p) => p + 15 * multiplier);
+      setQuizXp((p) => p + earned);
     } else {
       soundEngine.playWrong();
       setQuizCombo(0);
@@ -878,7 +880,6 @@ function VocabularyContent() {
     setEliminatedOptions([]);
   };
 
-  // --- CÁC HÀM ĐIỀU KHIỂN MATCH ARENA ---
   const handleTriggerMatchHint = () => {
     soundEngine.playFlip();
     const remaining = matchCards.filter((c) => !matchedCards.includes(c.uniqueId));
@@ -970,6 +971,7 @@ function VocabularyContent() {
 
     if (isRight) {
       soundEngine.playCorrect(listenCombo + 1);
+      triggerFloatingXp('+15 XP 🎧');
       setListenCombo((p) => p + 1);
       playAudio(shuffledPool[currentIndex]?.word, 'word', 'listen_wave');
     } else {
@@ -995,6 +997,7 @@ function VocabularyContent() {
     const target = shuffledPool[currentIndex]?.word.toLowerCase().trim();
     if (val.toLowerCase().trim() === target) {
       soundEngine.playCorrect(typerScore + 1);
+      triggerFloatingXp('+10 XP ⚡');
       setTyperScore((p) => p + 1);
       handleNextTyperWord();
     }
@@ -1024,6 +1027,7 @@ function VocabularyContent() {
 
       if (first.pairId === second.pairId && first.type !== second.type) {
         soundEngine.playCorrect(matchCombo + 1);
+        triggerFloatingXp('+10 XP 🔗');
         const now = Date.now();
         if (now - lastMatchTimestamp <= 3500) {
           setMatchCombo((p) => p + 1);
@@ -1175,50 +1179,53 @@ function VocabularyContent() {
     </header>
   );
 
-  const renderCompletePopup = () => {
-    if (!showCompleteModal) return null;
-    return (
-      <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 backdrop-blur-sm p-4">
-        <div
-          className={`max-w-md w-full rounded-3xl p-7 text-center border shadow-2xl ${
-            darkMode ? 'bg-slate-900 border-emerald-400/30 text-white' : 'bg-white border-slate-100 text-slate-800'
-          }`}
-        >
-          <div className="w-16 h-16 rounded-2xl bg-emerald-500/20 text-emerald-400 flex items-center justify-center text-3xl mx-auto mb-4 animate-bounce">
-            🎉
-          </div>
-          <span className="inline-block text-xs font-black uppercase px-3 py-1 rounded-full bg-amber-500/20 text-amber-400 border border-amber-400/30 mb-2">
-            +50 XP Đã Cộng Vào Hồ Sơ
-          </span>
-          <h3 className="text-xl font-black mt-1">Hoàn thành Topic {topicId}!</h3>
-          {completedScoreDisplay && (
-            <p className="text-sm font-extrabold text-emerald-400 mt-1">
-              Kết quả: {completedScoreDisplay.score} / {completedScoreDisplay.total}
+  const renderCompletePopup = () => (
+    <>
+      <ConfettiBurst active={showCompleteModal} />
+      <FloatingXpBadge text={floatingXpText} />
+      {showCompleteModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 backdrop-blur-sm p-4">
+          <div
+            className={`max-w-md w-full rounded-3xl p-7 text-center border shadow-2xl animate-arena-in ${
+              darkMode ? 'bg-slate-900 border-emerald-400/30 text-white' : 'bg-white border-slate-100 text-slate-800'
+            }`}
+          >
+            <div className="w-16 h-16 rounded-2xl bg-emerald-500/20 text-emerald-400 flex items-center justify-center text-3xl mx-auto mb-4 animate-bounce">
+              🎉
+            </div>
+            <span className="inline-block text-xs font-black uppercase px-3 py-1 rounded-full bg-amber-500/20 text-amber-400 border border-amber-400/30 mb-2">
+              +50 XP Đã Cộng Vào Hồ Sơ
+            </span>
+            <h3 className="text-xl font-black mt-1">Hoàn thành Topic {topicId}!</h3>
+            {completedScoreDisplay && (
+              <p className="text-sm font-extrabold text-emerald-400 mt-1">
+                Kết quả: {completedScoreDisplay.score} / {completedScoreDisplay.total}
+              </p>
+            )}
+            <p className={`text-xs sm:text-sm mt-2 leading-relaxed ${subText}`}>
+              Tiến độ chủ đề <strong>{topic.title}</strong> đã được lưu lên hệ thống.
             </p>
-          )}
-          <p className={`text-xs sm:text-sm mt-2 leading-relaxed ${subText}`}>
-            Tiến độ chủ đề <strong>{topic.title}</strong> đã được lưu lên hệ thống.
-          </p>
-          <div className="flex flex-col sm:flex-row gap-3 mt-6">
-            <button
-              onClick={() => setShowCompleteModal(false)}
-              className={`flex-1 py-3 rounded-xl font-bold text-xs cursor-pointer ${
-                darkMode ? 'bg-white/10 text-slate-300 hover:bg-white/20' : 'bg-slate-100 text-slate-700'
-              }`}
-            >
-              Ở lại trang này
-            </button>
-            <button
-              onClick={handleExit}
-              className="flex-1 py-3 rounded-xl font-black text-xs bg-gradient-to-r from-emerald-500 to-teal-500 text-slate-950 hover:brightness-110 cursor-pointer"
-            >
-              Về trang chủ 🏠
-            </button>
+            <div className="flex flex-col sm:flex-row gap-3 mt-6">
+              <button
+                onClick={() => setShowCompleteModal(false)}
+                className={`flex-1 py-3 rounded-xl font-bold text-xs cursor-pointer ${
+                  darkMode ? 'bg-white/10 text-slate-300 hover:bg-white/20' : 'bg-slate-100 text-slate-700'
+                }`}
+              >
+                Ở lại trang này
+              </button>
+              <button
+                onClick={handleExit}
+                className="flex-1 py-3 rounded-xl font-black text-xs bg-gradient-to-r from-emerald-500 to-teal-500 text-slate-950 hover:brightness-110 cursor-pointer"
+              >
+                Về trang chủ 🏠
+              </button>
+            </div>
           </div>
         </div>
-      </div>
-    );
-  };
+      )}
+    </>
+  );
 
   if (loading) {
     return (
@@ -1269,7 +1276,7 @@ function VocabularyContent() {
 
           {renderFloatingTopBar(`Smart Flashcards • Thẻ ${fcPos + 1}/${fcDeck.length}`)}
 
-          <div className="flex-1 flex flex-col lg:flex-row p-4 md:p-6 max-w-6xl w-full mx-auto gap-6 items-start justify-center mt-2 relative z-10">
+          <div className="flex-1 flex flex-col lg:flex-row p-4 md:p-6 max-w-6xl w-full mx-auto gap-6 items-start justify-center mt-2 relative z-10 animate-arena-in">
             <div className={`w-full lg:w-80 p-5 rounded-3xl border shadow-xl h-fit flex flex-col gap-4 ${surfaceCard}`}>
               <div className="flex items-center justify-between">
                 <h3 className="font-black uppercase text-xs tracking-wider text-emerald-500">🧭 Bản Đồ Bộ Bài ({words.length})</h3>
@@ -1623,7 +1630,7 @@ function VocabularyContent() {
 
           {renderFloatingTopBar(`Audio Radar Studio • Đúng ${correctListenCount}/${shuffledPool.length}`)}
 
-          <div className="flex-1 flex flex-col lg:flex-row p-4 md:p-6 max-w-6xl w-full mx-auto gap-6 items-start justify-center mt-2 relative z-10">
+          <div className="flex-1 flex flex-col lg:flex-row p-4 md:p-6 max-w-6xl w-full mx-auto gap-6 items-start justify-center mt-2 relative z-10 animate-arena-in">
             <div className={`w-full lg:w-80 p-5 rounded-3xl border shadow-xl h-fit flex flex-col gap-4 ${surfaceCard}`}>
               <div className="flex items-center justify-between">
                 <h3 className="font-black uppercase text-xs tracking-wider text-emerald-500">🎧 Danh Sách Câu ({shuffledPool.length})</h3>
@@ -1909,7 +1916,7 @@ function VocabularyContent() {
 
           {renderFloatingTopBar(`Quiz Arena • Đúng ${quizScore}/${quizQuestions.length} • ${quizXp} XP`)}
 
-          <div className="flex-1 flex flex-col lg:flex-row p-4 md:p-6 max-w-6xl w-full mx-auto gap-6 items-start justify-center mt-2 relative z-10">
+          <div className="flex-1 flex flex-col lg:flex-row p-4 md:p-6 max-w-6xl w-full mx-auto gap-6 items-start justify-center mt-2 relative z-10 animate-arena-in">
             <div className={`w-full lg:w-80 p-5 rounded-3xl border shadow-xl h-fit flex flex-col gap-4 ${surfaceCard}`}>
               <div className="flex items-center justify-between">
                 <h3 className="font-black uppercase text-xs tracking-wider text-emerald-500">🎯 Bảng Câu Hỏi ({quizQuestions.length})</h3>
@@ -2170,7 +2177,7 @@ function VocabularyContent() {
 
           {renderFloatingTopBar(`Match Arena • Vòng ${currentIndex + 1}/${totalRounds} • ${formattedSeconds}s`)}
 
-          <div className="flex-1 flex flex-col lg:flex-row p-4 md:p-6 max-w-6xl w-full mx-auto gap-6 items-start justify-center mt-2 relative z-10">
+          <div className="flex-1 flex flex-col lg:flex-row p-4 md:p-6 max-w-6xl w-full mx-auto gap-6 items-start justify-center mt-2 relative z-10 animate-arena-in">
             <div className={`w-full lg:w-80 p-5 rounded-3xl border shadow-xl h-fit flex flex-col gap-4 ${surfaceCard}`}>
               <div className="flex items-center justify-between">
                 <h3 className="font-black uppercase text-xs tracking-wider text-emerald-500">🔗 Các Vòng Đấu</h3>
@@ -2342,7 +2349,7 @@ function VocabularyContent() {
         <div className={`${roboto.className} min-h-screen flex flex-col antialiased relative overflow-x-hidden ${darkMode ? 'bg-[#060b14] text-slate-100' : 'bg-[#f4f7f9] text-slate-900'}`}>
           {renderFloatingTopBar(`Đua tốc độ phản xạ • Từ ${currentIndex + 1}/${shuffledPool.length}`)}
 
-          <div className="flex-1 max-w-xl w-full mx-auto p-4 flex flex-col justify-center gap-6 relative z-10">
+          <div className="flex-1 max-w-xl w-full mx-auto p-4 flex flex-col justify-center gap-6 relative z-10 animate-arena-in">
             <div className={`flex items-center justify-between border p-4 px-6 rounded-2xl shadow-sm w-full ${surfaceCard}`}>
               <div className="flex items-center gap-2">
                 <span className="text-xl">⏱️</span>
@@ -2412,30 +2419,39 @@ function VocabularyContent() {
     case 'invaders': {
       if (shuffledPool.length === 0) return null;
       const currentActiveTarget = shuffledPool[currentIndex];
-      const maskedArcadeSentence = currentActiveTarget?.example.replace(new RegExp(`\\b${currentActiveTarget?.word}\\b`, 'gi'), '_____');
+      const escapedInvader = currentActiveTarget?.word
+        ? currentActiveTarget.word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+        : '';
+      const maskedArcadeSentence = escapedInvader
+        ? currentActiveTarget.example.replace(new RegExp(`\\b${escapedInvader}\\w*\\b`, 'gi'), '_____')
+        : currentActiveTarget?.example;
 
       return (
-        <div className={`${roboto.className} min-h-screen bg-slate-950 flex flex-col antialiased text-white select-none`}>
-          <header className="bg-slate-900 p-3.5 px-5 flex items-center justify-between border-b border-slate-800 shadow-xl">
-            <button onClick={handleExit} className="bg-white/10 rounded-lg p-1.5 px-3 text-gray-300 text-xs font-bold border-none cursor-pointer">
-              🛬 Rút lui
-            </button>
-            <span className="text-emerald-400 font-black text-sm tracking-widest uppercase">🛡️ Hệ thống phòng thủ: {topic?.title}</span>
-            <span className="text-gray-400 text-xs font-mono">
-              Khối: {currentIndex + 1}/{shuffledPool.length}
-            </span>
-          </header>
+        <div className={`${roboto.className} min-h-screen flex flex-col antialiased relative overflow-x-hidden select-none transition-colors duration-500 ${darkMode ? 'bg-[#060b14] text-slate-100' : 'bg-[#f4f7f9] text-slate-900'}`}>
+          <div className="fixed inset-0 pointer-events-none z-0 overflow-hidden">
+            <div
+              className={`absolute inset-0 bg-[size:36px_36px] ${
+                darkMode
+                  ? 'bg-[linear-gradient(to_right,rgba(255,255,255,0.035)_1px,transparent_1px),linear-gradient(to_bottom,rgba(255,255,255,0.035)_1px,transparent_1px)]'
+                  : 'bg-[linear-gradient(to_right,rgba(15,23,42,0.045)_1px,transparent_1px),linear-gradient(to_bottom,rgba(15,23,42,0.045)_1px,transparent_1px)]'
+              }`}
+            />
+            <div className="absolute -top-24 left-1/4 w-[420px] h-[420px] rounded-full blur-3xl bg-violet-500/20" />
+            <div className="absolute bottom-0 right-10 w-[440px] h-[440px] rounded-full blur-3xl bg-emerald-400/15" />
+          </div>
 
-          <div className="flex-1 max-w-xl w-full mx-auto p-4 flex flex-col justify-between gap-4">
-            <div className="flex items-center justify-between bg-slate-900 border border-slate-800 p-4 px-6 rounded-2xl shadow-inner w-full">
+          {renderFloatingTopBar(`Vượt Chướng Ngại Vật • Mục tiêu ${currentIndex + 1}/${shuffledPool.length}`)}
+
+          <div className="flex-1 max-w-2xl w-full mx-auto p-4 md:p-6 flex flex-col justify-between gap-4 mt-2 relative z-10 animate-arena-in">
+            <div className={`flex items-center justify-between border p-4 px-6 rounded-3xl shadow-lg w-full ${surfaceCard}`}>
               <div className="flex flex-col gap-1">
-                <span className="text-[10px] font-black text-gray-400 uppercase">Năng lượng khiên (HP)</span>
+                <span className={`text-[10px] font-black uppercase tracking-wider ${subText}`}>Năng lượng khiên (HP)</span>
                 <div className="flex gap-1.5 text-lg">
                   {Array.from({ length: 3 }).map((_, i) => (
                     <span
                       key={i}
                       className={`transition-all duration-300 ${
-                        i < gameHealth ? 'text-red-500 scale-110 drop-shadow-[0_0_6px_rgba(239,68,68,0.7)]' : 'text-slate-700 opacity-20 scale-90'
+                        i < gameHealth ? 'text-rose-500 scale-110 drop-shadow-[0_0_8px_rgba(244,63,94,0.7)]' : 'opacity-20 scale-90'
                       }`}
                     >
                       ❤️
@@ -2444,61 +2460,65 @@ function VocabularyContent() {
                 </div>
               </div>
               <div className="flex flex-col text-right gap-0.5">
-                <span className="text-[10px] font-black text-gray-400 uppercase">Thiệt hại đã phá hủy</span>
+                <span className={`text-[10px] font-black uppercase tracking-wider ${subText}`}>Đã tiêu diệt</span>
                 <span className="text-xl font-black text-emerald-400 font-mono tracking-wider">
                   {gameScore} / {shuffledPool.length}
                 </span>
               </div>
             </div>
 
-            <div className="flex-1 w-full bg-slate-900/60 rounded-3xl border border-slate-800 shadow-2xl relative overflow-hidden min-h-[360px] flex flex-col justify-between p-6">
-              <div className="absolute inset-0 bg-[linear-gradient(to_right,#1e293b_1px,transparent_1px),linear-gradient(to_bottom,#1e293b_1px,transparent_1px)] bg-[size:30px_30px] opacity-10 pointer-events-none" />
-
+            <div className={`flex-1 w-full rounded-[2rem] border shadow-2xl relative overflow-hidden min-h-[370px] flex flex-col justify-between p-6 ${surfaceCard}`}>
               <div
                 className="absolute left-0 right-0 mx-auto w-11/12 max-w-md transition-all duration-100 ease-linear flex flex-col items-center"
                 style={{ top: `${wordYPos}%` }}
               >
                 <div
-                  className={`w-full p-4 rounded-2xl border flex flex-col items-center justify-center text-center shadow-lg transition-transform duration-150 ${
+                  className={`w-full p-4 rounded-2xl border-2 flex flex-col items-center justify-center text-center shadow-xl transition-transform duration-150 ${
                     laserEffect
-                      ? 'bg-emerald-500/30 border-emerald-400 scale-90 drop-shadow-[0_0_15px_rgba(74,222,128,0.8)]'
-                      : 'bg-slate-900/90 border-amber-500/70'
+                      ? 'bg-emerald-500/30 border-emerald-400 scale-90 drop-shadow-[0_0_18px_rgba(52,211,153,0.85)]'
+                      : darkMode
+                      ? 'bg-slate-950/90 border-amber-400/70'
+                      : 'bg-white border-amber-400'
                   }`}
                 >
-                  <span className="text-[9px] font-black bg-amber-500/20 text-amber-400 border border-amber-500/30 px-2 py-0.5 rounded-full uppercase tracking-wider mb-2">
-                    Chướng ngại vật
+                  <span className="text-[9px] font-black bg-amber-500/20 text-amber-400 border border-amber-400/30 px-2.5 py-0.5 rounded-full uppercase tracking-wider mb-1.5">
+                    ☄️ Thiên thạch từ vựng
                   </span>
-                  <p className="text-white font-black text-base md:text-lg leading-snug tracking-wide">{currentActiveTarget?.meaning}</p>
-                  <p className="text-gray-400 font-mono text-[10px] mt-1.5">
-                    Gợi ý: {currentActiveTarget?.word.length} chữ cái | {currentActiveTarget?.ipa}
+                  <p className={`font-black text-base md:text-lg leading-snug ${headingText}`}>{currentActiveTarget?.meaning}</p>
+                  <p className={`font-mono text-[11px] mt-1.5 ${subText}`}>
+                    Gợi ý: {currentActiveTarget?.word.length} chữ cái • {currentActiveTarget?.ipa}
                   </p>
                 </div>
-                <div className="w-2 h-6 bg-gradient-to-b from-amber-500 to-transparent opacity-60 animate-pulse mt-0.5" />
+                <div className="w-1.5 h-6 bg-gradient-to-b from-amber-400 to-transparent opacity-70 animate-pulse mt-0.5" />
               </div>
 
               {laserEffect && (
                 <div
-                  className="absolute left-0 right-0 mx-auto w-1 bg-gradient-to-t from-emerald-400 to-white animate-pulse"
-                  style={{ top: 0, bottom: '15%', zIndex: 10 }}
+                  className="absolute left-0 right-0 mx-auto w-1.5 bg-gradient-to-t from-emerald-400 via-cyan-300 to-white animate-pulse"
+                  style={{ top: 0, bottom: '18%', zIndex: 10 }}
                 />
               )}
-              <div className="absolute bottom-[12%] left-0 right-0 w-full h-[2px] bg-gradient-to-r from-transparent via-red-500 to-transparent opacity-70 animate-pulse" />
+              <div className="absolute bottom-[16%] left-0 right-0 w-full h-[2px] bg-gradient-to-r from-transparent via-rose-500 to-transparent opacity-80 animate-pulse" />
 
-              <div className="mt-auto w-full bg-slate-950/80 border border-slate-800 rounded-2xl p-3.5 z-20">
-                <span className="text-[9px] font-bold text-gray-400 uppercase block mb-1">Cấu trúc câu TOEIC mục tiêu</span>
-                <p className="text-gray-400 italic text-xs leading-relaxed font-medium">&ldquo;{maskedArcadeSentence}&rdquo;</p>
+              <div className={`mt-auto w-full border rounded-2xl p-3.5 z-20 ${darkMode ? 'bg-slate-950/80 border-white/10' : 'bg-slate-50 border-slate-200'}`}>
+                <span className="text-[9px] font-black text-emerald-500 uppercase tracking-wider block mb-1">Ngữ cảnh TOEIC mục tiêu</span>
+                <p className={`italic text-xs leading-relaxed font-medium ${subText}`}>&ldquo;{maskedArcadeSentence}&rdquo;</p>
               </div>
             </div>
 
-            <div className="w-full flex flex-col gap-2 bg-slate-900 p-4 border border-slate-800 rounded-2xl shadow-xl">
+            <div className={`w-full p-4 border rounded-3xl shadow-xl ${surfaceCard}`}>
               <input
                 type="text"
                 autoFocus
                 value={gameInput}
                 disabled={isGameOver}
                 onChange={handleInvadersInputChange}
-                placeholder="Nhìn nghĩa rơi, gõ từ Tiếng Anh chuẩn để kích nổ..."
-                className="w-full p-4 bg-slate-950 border border-slate-800 rounded-xl text-center font-black text-emerald-400 text-lg tracking-wider focus:outline-none placeholder-slate-700"
+                placeholder="Gõ chính xác từ tiếng Anh để bắn tia Laser..."
+                className={`w-full p-4 border-2 rounded-2xl text-center font-black text-lg tracking-wider focus:outline-none transition ${
+                  darkMode
+                    ? 'bg-slate-950 border-white/15 text-emerald-400 focus:border-emerald-400 placeholder-slate-600'
+                    : 'bg-slate-50 border-slate-200 text-emerald-700 focus:border-emerald-500 placeholder-slate-400'
+                }`}
               />
             </div>
           </div>
@@ -2529,7 +2549,7 @@ function VocabularyContent() {
 
           {renderFloatingTopBar(`Spotlight Studio • ${masteredCount}/${words.length} đã thuộc`)}
 
-          <main className="relative z-10 flex-1 max-w-5xl w-full mx-auto p-4 md:p-6 mt-1 flex flex-col gap-5">
+          <main className="relative z-10 flex-1 max-w-5xl w-full mx-auto p-4 md:p-6 mt-1 flex flex-col gap-5 animate-arena-in">
             <div className={`rounded-3xl border p-4 sm:p-5 shadow-lg flex flex-wrap items-center justify-between gap-4 ${surfaceCard}`}>
               <div className="flex items-center gap-3 min-w-[210px]">
                 <div className="w-11 h-11 rounded-2xl bg-emerald-500/15 border border-emerald-400/30 flex items-center justify-center text-xl shrink-0">
