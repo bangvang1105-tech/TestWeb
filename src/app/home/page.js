@@ -6,6 +6,7 @@ import { Roboto } from 'next/font/google';
 import { db } from '@/firebase';
 import { collection, getDocs, doc, getDoc, setDoc, query, orderBy, limit } from 'firebase/firestore';
 import ArenaShopAndBadgesModal, { AVATAR_FRAMES } from '@/components/ArenaShopAndBadges';
+import { soundEngine } from '@/utils/soundEffects';
 
 const roboto = Roboto({
   weight: ['400', '500', '700', '900'],
@@ -14,110 +15,19 @@ const roboto = Roboto({
 });
 
 const VOCAB_TOPICS = [
-  {
-    id: 1,
-    title: 'Hợp đồng & Đàm phán',
-    subtitle: 'Contracts',
-    icon: '🤝',
-    wordsCount: '40 từ',
-    sampleWords: 'abide by • agreement • stipulation',
-  },
-  {
-    id: 2,
-    title: 'Marketing & Quảng cáo',
-    subtitle: 'Marketing',
-    icon: '📢',
-    wordsCount: '40 từ',
-    sampleWords: 'attract • campaign • consumer',
-  },
-  {
-    id: 3,
-    title: 'Phát triển doanh nghiệp',
-    subtitle: 'Business',
-    icon: '📈',
-    wordsCount: '40 từ',
-    sampleWords: 'expand • merge • strategy',
-  },
-  {
-    id: 4,
-    title: 'Hội nghị & Sự kiện',
-    subtitle: 'Conferences',
-    icon: '🎤',
-    wordsCount: '40 từ',
-    sampleWords: 'accommodate • agenda • venue',
-  },
-  {
-    id: 5,
-    title: 'Tuyển dụng & Nhân sự',
-    subtitle: 'Employment',
-    icon: '👔',
-    wordsCount: '40 từ',
-    sampleWords: 'applicant • candidate • resume',
-  },
-  {
-    id: 6,
-    title: 'Mua sắm & Đặt hàng',
-    subtitle: 'Purchasing',
-    icon: '🛒',
-    wordsCount: '40 từ',
-    sampleWords: 'invoice • merchandise • shipment',
-  },
-  {
-    id: 7,
-    title: 'Ngân hàng & Tài chính',
-    subtitle: 'Banking',
-    icon: '🏦',
-    wordsCount: '40 từ',
-    sampleWords: 'dividend • mortgage • transaction',
-  },
-  {
-    id: 8,
-    title: 'Kế toán & Thuế',
-    subtitle: 'Accounting',
-    icon: '🧾',
-    wordsCount: '40 từ',
-    sampleWords: 'audit • budget • reconcile',
-  },
-  {
-    id: 9,
-    title: 'Quản lý văn phòng',
-    subtitle: 'Office Corporate',
-    icon: '🏢',
-    wordsCount: '40 từ',
-    sampleWords: 'allocate • inventory • procedure',
-  },
-  {
-    id: 10,
-    title: 'Quản lý nhân viên',
-    subtitle: 'Personnel',
-    icon: '👥',
-    wordsCount: '40 từ',
-    sampleWords: 'appraisal • incentive • supervise',
-  },
-  {
-    id: 11,
-    title: 'Du lịch & Khách sạn',
-    subtitle: 'Travel',
-    icon: '✈️',
-    wordsCount: '40 từ',
-    sampleWords: 'itinerary • reservation • departure',
-  },
-  {
-    id: 12,
-    title: 'Giải trí & Ăn uống',
-    subtitle: 'Entertainment',
-    icon: '🍽️',
-    wordsCount: '40 từ',
-    sampleWords: 'banquet • cuisine • refreshment',
-  },
-  {
-    id: 13,
-    title: 'Sức khỏe & Y tế',
-    subtitle: 'Health',
-    icon: '🏥',
-    wordsCount: '40 từ',
-    sampleWords: 'diagnose • prescription • symptom',
-  },
+  { id: 1, title: 'Hợp đồng & Đàm phán', subtitle: 'Contracts', icon: '🤝', wordsCount: '40 từ', sampleWords: 'abide by • agreement • stipulation' },
+  { id: 2, title: 'Marketing & Quảng cáo', subtitle: 'Marketing', icon: '📢', wordsCount: '40 từ', sampleWords: 'attract • campaign • consumer' },
+  { id: 3, title: 'Phát triển doanh nghiệp', subtitle: 'Business', icon: '📈', wordsCount: '40 từ', sampleWords: 'expand • merge • strategy' },
+  { id: 4, title: 'Hội nghị & Sự kiện', subtitle: 'Conferences', icon: '🎤', wordsCount: '40 từ', sampleWords: 'accommodate • agenda • venue' },
+  { id: 5, title: 'Tuyển dụng & Nhân sự', subtitle: 'Employment', icon: '👔', wordsCount: '40 từ', sampleWords: 'applicant • candidate • resume' },
+  { id: 6, title: 'Mua sắm & Đặt hàng', subtitle: 'Purchasing', icon: '🛒', wordsCount: '40 từ', sampleWords: 'invoice • merchandise • shipment' },
+  { id: 7, title: 'Ngân hàng & Tài chính', subtitle: 'Banking', icon: '🏦', wordsCount: '40 từ', sampleWords: 'dividend • mortgage • transaction' },
+  { id: 8, title: 'Kế toán & Thuế', subtitle: 'Accounting', icon: '🧾', wordsCount: '40 từ', sampleWords: 'audit • budget • reconcile' },
+  { id: 9, title: 'Quản lý văn phòng', subtitle: 'Office Corporate', icon: '🏢', wordsCount: '40 từ', sampleWords: 'allocate • inventory • procedure' },
+  { id: 10, title: 'Quản lý nhân viên', subtitle: 'Personnel', icon: '👥', wordsCount: '40 từ', sampleWords: 'appraisal • incentive • supervise' },
+  { id: 11, title: 'Du lịch & Khách sạn', subtitle: 'Travel', icon: '✈️', wordsCount: '40 từ', sampleWords: 'itinerary • reservation • departure' },
+  { id: 12, title: 'Giải trí & Ăn uống', subtitle: 'Entertainment', icon: '🍽️', wordsCount: '40 từ', sampleWords: 'banquet • cuisine • refreshment' },
+  { id: 13, title: 'Sức khỏe & Y tế', subtitle: 'Health', icon: '🏥', wordsCount: '40 từ', sampleWords: 'diagnose • prescription • symptom' },
 ];
 
 const VOCAB_SUBMENU = [
@@ -161,110 +71,19 @@ const GRAMMAR_STAGES = [
 ];
 
 const GRAMMAR_TOPICS = [
-  {
-    id: 1,
-    title: 'Từ loại',
-    subtitle: 'Parts of Speech',
-    icon: '🧩',
-    freq: '~7 câu/đề',
-    formula: 'a/an/the + Adv + Adj + Noun',
-  },
-  {
-    id: 2,
-    title: 'Từ hạn định & Mạo từ',
-    subtitle: 'Determiners & Articles',
-    icon: '🏷️',
-    freq: '~3 câu/đề',
-    formula: 'Each / Every + N(ít) ≠ Many + N(nhiều)',
-  },
-  {
-    id: 3,
-    title: 'Các Thì',
-    subtitle: 'Tenses',
-    icon: '⏳',
-    freq: '~4 câu/đề',
-    formula: 'have/has + V3/ed (since, recently...)',
-  },
-  {
-    id: 4,
-    title: 'Đại từ',
-    subtitle: 'Pronouns',
-    icon: '🪪',
-    freq: '~3 câu/đề',
-    formula: 'Possessive Adj + N ≠ Possessive Pronoun',
-  },
-  {
-    id: 5,
-    title: 'Câu bị động',
-    subtitle: 'Passive Voice',
-    icon: '🔄',
-    freq: '~4 câu/đề',
-    formula: 'S(vật) + be + V3/ed (+ giới từ)',
-  },
-  {
-    id: 6,
-    title: 'Câu tường thuật',
-    subtitle: 'Reported Speech',
-    icon: '💬',
-    freq: '~2 câu/đề',
-    formula: 'inform/notify + O + that/to V',
-  },
-  {
-    id: 7,
-    title: 'Câu điều kiện',
-    subtitle: 'Conditional Sentences',
-    icon: '🔀',
-    freq: '~2 câu/đề',
-    formula: 'Should + S + V0, S + will + V0',
-  },
-  {
-    id: 8,
-    title: 'Mệnh đề quan hệ',
-    subtitle: 'Relative Clauses',
-    icon: '🔗',
-    freq: '~3 câu/đề',
-    formula: 'Who + V | Whom + S + V | Whose + N',
-  },
-  {
-    id: 9,
-    title: 'Giới từ',
-    subtitle: 'Prepositions',
-    icon: '🧭',
-    freq: '~5 câu/đề',
-    formula: 'prior to / in charge of + N / V-ing',
-  },
-  {
-    id: 10,
-    title: 'Liên từ',
-    subtitle: 'Conjunctions',
-    icon: '🌉',
-    freq: '~5 câu/đề',
-    formula: 'Although + S + V ≠ Despite + N/V-ing',
-  },
-  {
-    id: 11,
-    title: 'Cấu tạo câu',
-    subtitle: 'Sentence Structures',
-    icon: '🏗️',
-    freq: '~3 câu/đề',
-    formula: '1 câu đơn = 1 V chính • Song song A & B',
-  },
-  {
-    id: 12,
-    title: 'Hòa hợp chủ vị',
-    subtitle: 'Subject-Verb Agreement',
-    icon: '⚖️',
-    freq: '~2 câu/đề',
-    formula: 'The number of + N(nhiều) + V(ít)',
-  },
-  {
-    id: 13,
-    title: 'Các loại so sánh',
-    subtitle: 'Comparisons',
-    icon: '📊',
-    freq: '~2 câu/đề',
-    formula: 'much / far + more Adj / Adj-er + than',
-  },
+  { id: 1, title: 'Từ loại', subtitle: 'Parts of Speech', icon: '🧩', freq: '~7 câu/đề', formula: 'a/an/the + Adv + Adj + Noun' },
+  { id: 2, title: 'Từ hạn định & Mạo từ', subtitle: 'Determiners & Articles', icon: '🏷️', freq: '~3 câu/đề', formula: 'Each / Every + N(ít) ≠ Many + N(nhiều)' },
+  { id: 3, title: 'Các Thì', subtitle: 'Tenses', icon: '⏳', freq: '~4 câu/đề', formula: 'have/has + V3/ed (since, recently...)' },
+  { id: 4, title: 'Đại từ', subtitle: 'Pronouns', icon: '🪪', freq: '~3 câu/đề', formula: 'Possessive Adj + N ≠ Possessive Pronoun' },
+  { id: 5, title: 'Câu bị động', subtitle: 'Passive Voice', icon: '🔄', freq: '~4 câu/đề', formula: 'S(vật) + be + V3/ed (+ giới từ)' },
+  { id: 6, title: 'Câu tường thuật', subtitle: 'Reported Speech', icon: '💬', freq: '~2 câu/đề', formula: 'inform/notify + O + that/to V' },
+  { id: 7, title: 'Câu điều kiện', subtitle: 'Conditional Sentences', icon: '🔀', freq: '~2 câu/đề', formula: 'Should + S + V0, S + will + V0' },
+  { id: 8, title: 'Mệnh đề quan hệ', subtitle: 'Relative Clauses', icon: '🔗', freq: '~3 câu/đề', formula: 'Who + V | Whom + S + V | Whose + N' },
+  { id: 9, title: 'Giới từ', subtitle: 'Prepositions', icon: '🧭', freq: '~5 câu/đề', formula: 'prior to / in charge of + N / V-ing' },
+  { id: 10, title: 'Liên từ', subtitle: 'Conjunctions', icon: '🌉', freq: '~5 câu/đề', formula: 'Although + S + V ≠ Despite + N/V-ing' },
+  { id: 11, title: 'Cấu tạo câu', subtitle: 'Sentence Structures', icon: '🏗️', freq: '~3 câu/đề', formula: '1 câu đơn = 1 V chính • Song song A & B' },
+  { id: 12, title: 'Hòa hợp chủ vị', subtitle: 'Subject-Verb Agreement', icon: '⚖️', freq: '~2 câu/đề', formula: 'The number of + N(nhiều) + V(ít)' },
+  { id: 13, title: 'Các loại so sánh', subtitle: 'Comparisons', icon: '📊', freq: '~2 câu/đề', formula: 'much / far + more Adj / Adj-er + than' },
 ];
 
 const EXERCISE_SKILLS = [
@@ -294,129 +113,25 @@ const EXERCISE_SKILLS = [
 
 const EXERCISE_PARTS = {
   listening: [
-    {
-      key: 'dictation_p1',
-      code: 'PART 01',
-      label: 'Nghe chép chính tả Part 1',
-      detail: 'Hình ảnh (Photographs)',
-      icon: '🖼️',
-      format: '6 câu/đề • Nghe mô tả hành động & trạng thái',
-      glowRgb: '56, 189, 248',
-    },
-    {
-      key: 'dictation_p2',
-      code: 'PART 02',
-      label: 'Nghe chép chính tả Part 2',
-      detail: 'Hỏi & Đáp (Question - Response)',
-      icon: '🗣️',
-      format: '25 câu/đề • Bắt từ để hỏi Wh- & bẫy đồng âm',
-      glowRgb: '14, 165, 233',
-    },
-    {
-      key: 'dictation_p3',
-      code: 'PART 03',
-      label: 'Nghe chép chính tả Part 3',
-      detail: 'Hội thoại ngắn (Short Conversations)',
-      icon: '👥',
-      format: '39 câu/đề • Nghe nắm bắt ý chính & suy luận',
-      glowRgb: '6, 182, 212',
-    },
-    {
-      key: 'dictation_p4',
-      code: 'PART 04',
-      label: 'Nghe chép chính tả Part 4',
-      detail: 'Bài nói ngắn (Short Talks)',
-      icon: '🎙️',
-      format: '30 câu/đề • Thông báo, bản tin & hướng dẫn',
-      glowRgb: '99, 102, 241',
-    },
+    { key: 'dictation_p1', code: 'PART 01', label: 'Nghe chép chính tả Part 1', detail: 'Hình ảnh (Photographs)', icon: '🖼️', format: '6 câu/đề • Nghe mô tả hành động & trạng thái', glowRgb: '56, 189, 248' },
+    { key: 'dictation_p2', code: 'PART 02', label: 'Nghe chép chính tả Part 2', detail: 'Hỏi & Đáp (Question - Response)', icon: '🗣️', format: '25 câu/đề • Bắt từ để hỏi Wh- & bẫy đồng âm', glowRgb: '14, 165, 233' },
+    { key: 'dictation_p3', code: 'PART 03', label: 'Nghe chép chính tả Part 3', detail: 'Hội thoại ngắn (Short Conversations)', icon: '👥', format: '39 câu/đề • Nghe nắm bắt ý chính & suy luận', glowRgb: '6, 182, 212' },
+    { key: 'dictation_p4', code: 'PART 04', label: 'Nghe chép chính tả Part 4', detail: 'Bài nói ngắn (Short Talks)', icon: '🎙️', format: '30 câu/đề • Thông báo, bản tin & hướng dẫn', glowRgb: '99, 102, 241' },
   ],
   reading: [
-    {
-      key: 'test_p5',
-      code: 'PART 05',
-      label: 'Trắc nghiệm Part 5',
-      detail: 'Câu chưa hoàn chỉnh (Incomplete Sentences)',
-      icon: '✍️',
-      format: '30 câu/đề • Tốc độ vàng 15–20 giây/câu',
-      glowRgb: '16, 185, 129',
-    },
-    {
-      key: 'test_p6',
-      code: 'PART 06',
-      label: 'Trắc nghiệm Part 6',
-      detail: 'Hoàn thành đoạn văn (Text Completion)',
-      icon: '📄',
-      format: '16 câu/đề • Ngữ pháp & điền câu vào đoạn',
-      glowRgb: '20, 184, 166',
-    },
-    {
-      key: 'test_p7',
-      code: 'PART 07',
-      label: 'Trắc nghiệm Part 7',
-      detail: 'Đọc hiểu đoạn văn (Reading Comprehension)',
-      icon: '📰',
-      format: '54 câu/đề • Đoạn đơn, đoạn kép & đoạn ba',
-      glowRgb: '245, 158, 11',
-    },
-    {
-      key: 'grammar_list',
-      code: 'ARENA 13',
-      label: 'Luyện tập Ngữ pháp',
-      detail: 'Trọn bộ 13 chuyên đề trọng tâm',
-      icon: '⚡',
-      format: 'Đấu trường Sinh tồn • Luyện từng chủ điểm',
-      glowRgb: '167, 139, 250',
-    },
+    { key: 'test_p5', code: 'PART 05', label: 'Trắc nghiệm Part 5', detail: 'Câu chưa hoàn chỉnh (Incomplete Sentences)', icon: '✍️', format: '30 câu/đề • Tốc độ vàng 15–20 giây/câu', glowRgb: '16, 185, 129' },
+    { key: 'test_p6', code: 'PART 06', label: 'Trắc nghiệm Part 6', detail: 'Hoàn thành đoạn văn (Text Completion)', icon: '📄', format: '16 câu/đề • Ngữ pháp & điền câu vào đoạn', glowRgb: '20, 184, 166' },
+    { key: 'test_p7', code: 'PART 07', label: 'Trắc nghiệm Part 7', detail: 'Đọc hiểu đoạn văn (Reading Comprehension)', icon: '📰', format: '54 câu/đề • Đoạn đơn, đoạn kép & đoạn ba', glowRgb: '245, 158, 11' },
+    { key: 'grammar_list', code: 'ARENA 13', label: 'Luyện tập Ngữ pháp', detail: 'Trọn bộ 13 chuyên đề trọng tâm', icon: '⚡', format: 'Đấu trường Sinh tồn • Luyện từng chủ điểm', glowRgb: '167, 139, 250' },
   ],
 };
 
 const EXAM_BOOKS = [
-  {
-    key: 'ets2023',
-    label: 'ETS 2023',
-    icon: '📚',
-    level: 'Chuẩn IIG',
-    glowRgb: '16, 185, 129',
-    desc: 'Bộ đề chuẩn quốc tế 2023 — nền tảng làm quen cấu trúc thi thật.',
-    highlight: '10 Full Tests • 2,000 câu hỏi có giải thích',
-  },
-  {
-    key: 'ets2024',
-    label: 'ETS 2024',
-    icon: '📗',
-    level: 'Cập nhật mới',
-    glowRgb: '56, 189, 248',
-    desc: 'Cập nhật xu hướng ra đề 2024 với giọng đọc đa quốc gia.',
-    highlight: '10 Full Tests • Giọng Anh - Mỹ - Úc - Canada',
-  },
-  {
-    key: 'ets2026',
-    label: 'ETS 2026',
-    icon: '📘',
-    level: 'HOT • Sát thi thật',
-    glowRgb: '251, 191, 36',
-    desc: 'Bộ đề mới nhất sát đề thi thật IIG hiện hành — bắt buộc phải cày!',
-    highlight: '10 Full Tests • Bám sát ma trận đề 2026',
-  },
-  {
-    key: 'hacker2',
-    label: 'Hacker 2',
-    icon: '📙',
-    level: 'Nâng cao 750+',
-    glowRgb: '249, 115, 22',
-    desc: 'Luyện kỹ năng né bẫy nâng cao và tăng tốc độ đọc hiểu Part 7.',
-    highlight: '10 Full Tests • Paraphrase chuyên sâu',
-  },
-  {
-    key: 'hacker3',
-    label: 'Hacker 3',
-    icon: '📕',
-    level: 'Siêu khó 850+',
-    glowRgb: '244, 63, 94',
-    desc: 'Độ khó cao dành cho sĩ tử chinh phục cột mốc 850 – 990 TOEIC.',
-    highlight: '10 Full Tests • Thử thách giới hạn điểm số',
-  },
+  { key: 'ets2023', label: 'ETS 2023', icon: '📚', level: 'Chuẩn IIG', glowRgb: '16, 185, 129', desc: 'Bộ đề chuẩn quốc tế 2023 — nền tảng làm quen cấu trúc thi thật.', highlight: '10 Full Tests • 2,000 câu hỏi có giải thích' },
+  { key: 'ets2024', label: 'ETS 2024', icon: '📗', level: 'Cập nhật mới', glowRgb: '56, 189, 248', desc: 'Cập nhật xu hướng ra đề 2024 với giọng đọc đa quốc gia.', highlight: '10 Full Tests • Giọng Anh - Mỹ - Úc - Canada' },
+  { key: 'ets2026', label: 'ETS 2026', icon: '📘', level: 'HOT • Sát thi thật', glowRgb: '251, 191, 36', desc: 'Bộ đề mới nhất sát đề thi thật IIG hiện hành — bắt buộc phải cày!', highlight: '10 Full Tests • Bám sát ma trận đề 2026' },
+  { key: 'hacker2', label: 'Hacker 2', icon: '📙', level: 'Nâng cao 750+', glowRgb: '249, 115, 22', desc: 'Luyện kỹ năng né bẫy nâng cao và tăng tốc độ đọc hiểu Part 7.', highlight: '10 Full Tests • Paraphrase chuyên sâu' },
+  { key: 'hacker3', label: 'Hacker 3', icon: '📕', level: 'Siêu khó 850+', glowRgb: '244, 63, 94', desc: 'Độ khó cao dành cho sĩ tử chinh phục cột mốc 850 – 990 TOEIC.', highlight: '10 Full Tests • Thử thách giới hạn điểm số' },
 ];
 
 const MENU_CONFIG = [
@@ -430,38 +145,10 @@ const MENU_CONFIG = [
 const TARGET_OPTIONS = ['600+', '750+', '850+', '990'];
 
 const BAND_AMBIENT_THEMES = {
-  '600+': {
-    rgb: '16, 185, 129',
-    orb1: 'bg-emerald-400/25',
-    orb2: 'bg-teal-400/20',
-    spotlightDark: 'rgba(16, 185, 129, 0.14)',
-    spotlightLight: 'rgba(16, 185, 129, 0.12)',
-    ringBorder: 'border-emerald-400/30',
-  },
-  '750+': {
-    rgb: '56, 189, 248',
-    orb1: 'bg-cyan-400/25',
-    orb2: 'bg-sky-500/20',
-    spotlightDark: 'rgba(56, 189, 248, 0.14)',
-    spotlightLight: 'rgba(14, 165, 233, 0.11)',
-    ringBorder: 'border-cyan-400/30',
-  },
-  '850+': {
-    rgb: '167, 139, 250',
-    orb1: 'bg-violet-500/25',
-    orb2: 'bg-fuchsia-500/20',
-    spotlightDark: 'rgba(139, 92, 246, 0.16)',
-    spotlightLight: 'rgba(139, 92, 246, 0.11)',
-    ringBorder: 'border-violet-400/30',
-  },
-  '990': {
-    rgb: '251, 191, 36',
-    orb1: 'bg-amber-400/30',
-    orb2: 'bg-orange-500/20',
-    spotlightDark: 'rgba(251, 191, 36, 0.16)',
-    spotlightLight: 'rgba(245, 158, 11, 0.13)',
-    ringBorder: 'border-amber-400/40',
-  },
+  '600+': { rgb: '16, 185, 129', orb1: 'bg-emerald-400/25', orb2: 'bg-teal-400/20', spotlightDark: 'rgba(16, 185, 129, 0.14)', spotlightLight: 'rgba(16, 185, 129, 0.12)', ringBorder: 'border-emerald-400/30' },
+  '750+': { rgb: '56, 189, 248', orb1: 'bg-cyan-400/25', orb2: 'bg-sky-500/20', spotlightDark: 'rgba(56, 189, 248, 0.14)', spotlightLight: 'rgba(14, 165, 233, 0.11)', ringBorder: 'border-cyan-400/30' },
+  '850+': { rgb: '167, 139, 250', orb1: 'bg-violet-500/25', orb2: 'bg-fuchsia-500/20', spotlightDark: 'rgba(139, 92, 246, 0.16)', spotlightLight: 'rgba(139, 92, 246, 0.11)', ringBorder: 'border-violet-400/30' },
+  '990': { rgb: '251, 191, 36', orb1: 'bg-amber-400/30', orb2: 'bg-orange-500/20', spotlightDark: 'rgba(251, 191, 36, 0.16)', spotlightLight: 'rgba(245, 158, 11, 0.13)', ringBorder: 'border-amber-400/40' },
 };
 
 const PARALLAX_ICONS = [
@@ -474,7 +161,7 @@ const PARALLAX_ICONS = [
   { label: 'ETS', pos: 'top-24 left-[58%]', depth: 16, size: 'text-sm font-black tracking-widest' },
 ];
 
-// COMPONENT KHUNG THẺ 3D TILT DÙNG CHUNG CHO TOÀN BỘ HỆ THỐNG
+// COMPONENT KHUNG THẺ 3D TILT DÙNG CHUNG
 function Interactive3DCard({
   children,
   glowRgb = '16, 185, 129',
@@ -539,14 +226,7 @@ function Interactive3DCard({
 }
 
 // COMPONENT THẺ BÀI KỸ NĂNG NGỮ PHÁP 3D
-function GrammarSkillCard({
-  topic,
-  stageGlowRgb,
-  darkMode,
-  onOpenVideo,
-  onOpenSlide,
-  onOpenPractice,
-}) {
+function GrammarSkillCard({ topic, stageGlowRgb, darkMode, onOpenVideo, onOpenSlide, onOpenPractice }) {
   const masteryPct =
     (topic.videoStatus === 'completed' ? 30 : topic.videoStatus === 'in_progress' ? 10 : 0) +
     (topic.slideStatus === 'completed' ? 30 : topic.slideStatus === 'in_progress' ? 10 : 0) +
@@ -592,27 +272,13 @@ function GrammarSkillCard({
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <span className="text-[10px] font-black uppercase tracking-widest text-emerald-500">
-                  MODULE {formattedNum}
-                </span>
-                <span
-                  className={`text-[10px] font-extrabold px-2 py-0.5 rounded-md ${
-                    darkMode ? 'bg-white/10 text-slate-300' : 'bg-slate-100 text-slate-600'
-                  }`}
-                >
+                <span className="text-[10px] font-black uppercase tracking-widest text-emerald-500">MODULE {formattedNum}</span>
+                <span className={`text-[10px] font-extrabold px-2 py-0.5 rounded-md ${darkMode ? 'bg-white/10 text-slate-300' : 'bg-slate-100 text-slate-600'}`}>
                   {topic.freq}
                 </span>
               </div>
-              <h4
-                className={`font-black text-base mt-0.5 leading-snug ${
-                  darkMode ? 'text-white' : 'text-slate-800'
-                }`}
-              >
-                {topic.title}
-              </h4>
-              <p className={`text-xs font-medium ${darkMode ? 'text-slate-400' : 'text-slate-500'}`}>
-                {topic.subtitle}
-              </p>
+              <h4 className={`font-black text-base mt-0.5 leading-snug ${darkMode ? 'text-white' : 'text-slate-800'}`}>{topic.title}</h4>
+              <p className={`text-xs font-medium ${darkMode ? 'text-slate-400' : 'text-slate-500'}`}>{topic.subtitle}</p>
             </div>
           </div>
 
@@ -625,9 +291,7 @@ function GrammarSkillCard({
 
         <div
           className={`mt-2 px-3 py-2 rounded-xl border font-mono text-[11px] font-bold flex items-center justify-between gap-2 ${
-            darkMode
-              ? 'bg-slate-950/70 border-white/10 text-emerald-300'
-              : 'bg-slate-50 border-slate-200/80 text-emerald-700'
+            darkMode ? 'bg-slate-950/70 border-white/10 text-emerald-300' : 'bg-slate-50 border-slate-200/80 text-emerald-700'
           }`}
         >
           <span className="truncate">{topic.formula}</span>
@@ -637,20 +301,12 @@ function GrammarSkillCard({
         <div className="mt-3.5">
           <div className="flex items-center justify-between text-[11px] font-extrabold mb-1">
             <span className={darkMode ? 'text-slate-400' : 'text-slate-500'}>Độ tinh thông</span>
-            <span className={isMastered ? 'text-amber-400' : 'text-emerald-500'}>
-              {masteryPct}%
-            </span>
+            <span className={isMastered ? 'text-amber-400' : 'text-emerald-500'}>{masteryPct}%</span>
           </div>
-          <div
-            className={`w-full h-1.5 rounded-full overflow-hidden ${
-              darkMode ? 'bg-white/10' : 'bg-slate-200/80'
-            }`}
-          >
+          <div className={`w-full h-1.5 rounded-full overflow-hidden ${darkMode ? 'bg-white/10' : 'bg-slate-200/80'}`}>
             <div
               className={`h-full rounded-full transition-all duration-700 ${
-                isMastered
-                  ? 'bg-gradient-to-r from-amber-400 via-yellow-300 to-emerald-400'
-                  : 'bg-gradient-to-r from-emerald-500 to-cyan-400'
+                isMastered ? 'bg-gradient-to-r from-amber-400 via-yellow-300 to-emerald-400' : 'bg-gradient-to-r from-emerald-500 to-cyan-400'
               }`}
               style={{ width: `${Math.max(masteryPct, masteryPct > 0 ? 8 : 0)}%` }}
             />
@@ -658,11 +314,7 @@ function GrammarSkillCard({
         </div>
       </div>
 
-      <div
-        className={`relative z-10 pt-3 border-t grid grid-cols-3 gap-2 ${
-          darkMode ? 'border-white/10' : 'border-slate-100'
-        }`}
-      >
+      <div className={`relative z-10 pt-3 border-t grid grid-cols-3 gap-2 ${darkMode ? 'border-white/10' : 'border-slate-100'}`}>
         <button
           onClick={onOpenVideo}
           className={`py-2 px-2 rounded-xl font-extrabold text-xs transition flex items-center justify-center gap-1 cursor-pointer ${
@@ -708,15 +360,7 @@ function GrammarSkillCard({
 }
 
 // COMPONENT THẺ CHỦ ĐỀ TỪ VỰNG 3D
-function VocabTopicDeckCard({
-  topic,
-  modeInfo,
-  darkMode,
-  onStart,
-  onResume,
-  onRestart,
-  onViewResult,
-}) {
+function VocabTopicDeckCard({ topic, modeInfo, darkMode, onStart, onResume, onRestart, onViewResult }) {
   const isCompleted = topic.status === 'completed';
   const isInProgress = topic.status === 'in_progress';
 
@@ -737,12 +381,7 @@ function VocabTopicDeckCard({
   const glowRgb = modeInfo?.glowRgb || '16, 185, 129';
 
   return (
-    <Interactive3DCard
-      glowRgb={glowRgb}
-      isHighlighted={isCompleted}
-      darkMode={darkMode}
-      className="p-5 flex flex-col justify-between gap-4"
-    >
+    <Interactive3DCard glowRgb={glowRgb} isHighlighted={isCompleted} darkMode={darkMode} className="p-5 flex flex-col justify-between gap-4">
       <span
         className={`pointer-events-none absolute -right-2 -top-4 text-7xl font-black tracking-tighter select-none transition-transform duration-300 group-hover:scale-110 ${
           isCompleted
@@ -775,27 +414,13 @@ function VocabTopicDeckCard({
             </div>
             <div className="min-w-0">
               <div className="flex items-center gap-1.5">
-                <span className="text-[10px] font-black uppercase tracking-widest text-emerald-500">
-                  DECK {formattedNum}
-                </span>
-                <span
-                  className={`text-[10px] font-extrabold px-1.5 py-0.5 rounded-md ${
-                    darkMode ? 'bg-white/10 text-slate-300' : 'bg-slate-100 text-slate-600'
-                  }`}
-                >
+                <span className="text-[10px] font-black uppercase tracking-widest text-emerald-500">DECK {formattedNum}</span>
+                <span className={`text-[10px] font-extrabold px-1.5 py-0.5 rounded-md ${darkMode ? 'bg-white/10 text-slate-300' : 'bg-slate-100 text-slate-600'}`}>
                   {topic.wordsCount}
                 </span>
               </div>
-              <h4
-                className={`font-black text-sm sm:text-base mt-0.5 truncate ${
-                  darkMode ? 'text-white' : 'text-slate-800'
-                }`}
-              >
-                {topic.title}
-              </h4>
-              <p className={`text-xs font-medium truncate ${darkMode ? 'text-slate-400' : 'text-slate-500'}`}>
-                {topic.subtitle}
-              </p>
+              <h4 className={`font-black text-sm sm:text-base mt-0.5 truncate ${darkMode ? 'text-white' : 'text-slate-800'}`}>{topic.title}</h4>
+              <p className={`text-xs font-medium truncate ${darkMode ? 'text-slate-400' : 'text-slate-500'}`}>{topic.subtitle}</p>
             </div>
           </div>
 
@@ -813,9 +438,7 @@ function VocabTopicDeckCard({
 
         <div
           className={`mt-2 px-3 py-2 rounded-xl border text-[11px] font-semibold flex items-center justify-between gap-2 ${
-            darkMode
-              ? 'bg-slate-950/70 border-white/10 text-cyan-300/90'
-              : 'bg-slate-50 border-slate-200/80 text-slate-600'
+            darkMode ? 'bg-slate-950/70 border-white/10 text-cyan-300/90' : 'bg-slate-50 border-slate-200/80 text-slate-600'
           }`}
         >
           <span className="truncate">{topic.sampleWords}</span>
@@ -827,32 +450,14 @@ function VocabTopicDeckCard({
             <span className={darkMode ? 'text-slate-400' : 'text-slate-500'}>
               {isCompleted ? 'Độ chính xác' : isInProgress ? 'Tiến trình' : 'Trạng thái'}
             </span>
-            <span
-              className={
-                isCompleted
-                  ? 'text-emerald-500'
-                  : isInProgress
-                  ? 'text-amber-400'
-                  : darkMode
-                  ? 'text-slate-500'
-                  : 'text-slate-400'
-              }
-            >
+            <span className={isCompleted ? 'text-emerald-500' : isInProgress ? 'text-amber-400' : darkMode ? 'text-slate-500' : 'text-slate-400'}>
               {isCompleted ? `${scorePct}%` : isInProgress ? 'Đang học...' : 'Sẵn sàng'}
             </span>
           </div>
-          <div
-            className={`w-full h-1.5 rounded-full overflow-hidden ${
-              darkMode ? 'bg-white/10' : 'bg-slate-200/80'
-            }`}
-          >
+          <div className={`w-full h-1.5 rounded-full overflow-hidden ${darkMode ? 'bg-white/10' : 'bg-slate-200/80'}`}>
             <div
               className={`h-full rounded-full transition-all duration-700 ${
-                isCompleted
-                  ? 'bg-gradient-to-r from-emerald-400 via-teal-300 to-cyan-400'
-                  : isInProgress
-                  ? 'bg-amber-400'
-                  : 'bg-transparent'
+                isCompleted ? 'bg-gradient-to-r from-emerald-400 via-teal-300 to-cyan-400' : isInProgress ? 'bg-amber-400' : 'bg-transparent'
               }`}
               style={{ width: `${scorePct}%` }}
             />
@@ -860,11 +465,7 @@ function VocabTopicDeckCard({
         </div>
       </div>
 
-      <div
-        className={`relative z-10 pt-3 border-t ${
-          darkMode ? 'border-white/10' : 'border-slate-100'
-        }`}
-      >
+      <div className={`relative z-10 pt-3 border-t ${darkMode ? 'border-white/10' : 'border-slate-100'}`}>
         {topic.status === 'not_started' && (
           <button
             onClick={onStart}
@@ -877,18 +478,13 @@ function VocabTopicDeckCard({
 
         {topic.status === 'in_progress' && (
           <div className="flex gap-2">
-            <button
-              onClick={onResume}
-              className="flex-1 py-2.5 px-2 rounded-xl font-black text-xs bg-amber-500 hover:bg-amber-400 text-slate-950 transition active:scale-95 cursor-pointer"
-            >
+            <button onClick={onResume} className="flex-1 py-2.5 px-2 rounded-xl font-black text-xs bg-amber-500 hover:bg-amber-400 text-slate-950 transition active:scale-95 cursor-pointer">
               Tiếp tục →
             </button>
             <button
               onClick={onRestart}
               className={`py-2.5 px-3 rounded-xl font-bold text-xs transition cursor-pointer ${
-                darkMode
-                  ? 'bg-white/10 text-slate-200 hover:bg-white/20'
-                  : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                darkMode ? 'bg-white/10 text-slate-200 hover:bg-white/20' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
               }`}
             >
               Làm lại
@@ -901,9 +497,7 @@ function VocabTopicDeckCard({
             <button
               onClick={onViewResult}
               className={`flex-1 py-2.5 px-2 rounded-xl font-extrabold text-xs border transition cursor-pointer ${
-                darkMode
-                  ? 'bg-white/5 border-white/15 text-slate-200 hover:bg-white/15'
-                  : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
+                darkMode ? 'bg-white/5 border-white/15 text-slate-200 hover:bg-white/15' : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
               }`}
             >
               📊 Kết quả
@@ -948,8 +542,9 @@ export default function HomePage() {
   const [userStreak, setUserStreak] = useState(1);
   const [leaderboardData, setLeaderboardData] = useState([]);
   const [targetBand, setTargetBand] = useState('750+');
+  const [examDate, setExamDate] = useState('');
 
-  const [darkMode, setDarkMode] = useState(false);
+  const [darkMode, setDarkMode] = useState(true);
   const [mousePos, setMousePos] = useState({ x: 500, y: 300, normX: 0, normY: 0 });
 
   const [randomMission, setRandomMission] = useState(null);
@@ -969,15 +564,33 @@ export default function HomePage() {
 
   const ambientTheme = BAND_AMBIENT_THEMES[targetBand] || BAND_AMBIENT_THEMES['750+'];
 
+  // Lấy khung Avatar đang trang bị từ Cửa hàng XP
+  const activeAvatarFrameObj = useMemo(() => {
+    return AVATAR_FRAMES.find((f) => f.id === (userStoreData?.equippedFrame || 'none')) || AVATAR_FRAMES[0];
+  }, [userStoreData?.equippedFrame]);
+
+  // Tính số ngày đếm ngược đến ngày thi TOEIC
+  const daysUntilExam = useMemo(() => {
+    if (!examDate) return null;
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const target = new Date(examDate);
+    target.setHours(0, 0, 0, 0);
+    const diff = Math.ceil((target - today) / (1000 * 60 * 60 * 24));
+    return diff;
+  }, [examDate]);
+
   useEffect(() => {
     setIsMounted(true);
     const storedId = localStorage.getItem('userId');
     const savedBand = localStorage.getItem('targetBand');
     const savedTheme = localStorage.getItem('homeDarkMode');
     const savedCollapse = localStorage.getItem('sidebarCollapsed');
+    const savedExamDate = localStorage.getItem('targetExamDate');
     if (savedBand) setTargetBand(savedBand);
-    if (savedTheme === 'true') setDarkMode(true);
+    if (savedTheme !== null) setDarkMode(savedTheme === 'true');
     if (savedCollapse === 'true') setSidebarCollapsed(true);
+    if (savedExamDate) setExamDate(savedExamDate);
 
     if (!storedId) {
       router.push('/');
@@ -1034,6 +647,9 @@ export default function HomePage() {
           const userData = userSnap.data();
           const lastActive = userData.lastActiveDate;
           currentStreak = userData.streak || 1;
+          if (userData.targetExamDate && !localStorage.getItem('targetExamDate')) {
+            setExamDate(userData.targetExamDate);
+          }
 
           if (lastActive && lastActive !== todayStr) {
             const yesterday = new Date();
@@ -1071,7 +687,12 @@ export default function HomePage() {
         let index = 1;
         usersSnapshot.forEach((uSnap) => {
           const uData = uSnap.data();
-          ranks.push({ rank: index++, name: uSnap.id, count: uData.completedCount || 0 });
+          ranks.push({
+            rank: index++,
+            name: uSnap.id,
+            count: uData.completedCount || 0,
+            frameId: uData.store?.equippedFrame || 'none',
+          });
         });
         setLeaderboardData(ranks);
       } catch (err) {
@@ -1090,6 +711,7 @@ export default function HomePage() {
   }, [loadingProgress]);
 
   const handleToggleDarkMode = () => {
+    soundEngine.playFlip();
     const next = !darkMode;
     setDarkMode(next);
     if (typeof window !== 'undefined') {
@@ -1098,6 +720,7 @@ export default function HomePage() {
   };
 
   const handleToggleSidebarCollapse = () => {
+    soundEngine.playFlip();
     const next = !sidebarCollapsed;
     setSidebarCollapsed(next);
     if (typeof window !== 'undefined') {
@@ -1106,9 +729,24 @@ export default function HomePage() {
   };
 
   const handleChangeTargetBand = (newBand) => {
+    soundEngine.playCorrect(1);
     setTargetBand(newBand);
     if (typeof window !== 'undefined') {
       localStorage.setItem('targetBand', newBand);
+    }
+  };
+
+  const handleExamDateChange = async (newDate) => {
+    setExamDate(newDate);
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('targetExamDate', newDate);
+    }
+    if (currentUserId) {
+      try {
+        await setDoc(doc(db, 'users', currentUserId), { targetExamDate: newDate }, { merge: true });
+      } catch (err) {
+        console.error(err);
+      }
     }
   };
 
@@ -1118,12 +756,14 @@ export default function HomePage() {
     const normY = (clientY / window.innerHeight - 0.5) * 2;
     setMousePos({ x: clientX, y: clientY, normX, normY });
   };
+
   const handleLogout = () => {
     if (typeof window !== 'undefined') localStorage.removeItem('userId');
     router.push('/');
   };
 
   const handleMenuClick = (item) => {
+    soundEngine.playFlip();
     setActiveMenu(item);
     setMobileMenuOpen(false);
     if (item !== 'Từ vựng') {
@@ -1140,7 +780,6 @@ export default function HomePage() {
     }
   };
 
-  // --- CÁC HÀM ĐIỀU HƯỚNG ---
   const handleNavigation = (type, id, params = '') => {
     if (type === 'grammar_practice') {
       router.push(`/exercise?part=${type}_${id}${params}`);
@@ -1227,16 +866,12 @@ export default function HomePage() {
     const q = searchQuery.trim().toLowerCase();
     if (!q) return searchableItems.slice(0, 6);
     return searchableItems
-      .filter(
-        (item) =>
-          item.title.toLowerCase().includes(q) ||
-          item.sub.toLowerCase().includes(q) ||
-          item.tag.toLowerCase().includes(q)
-      )
+      .filter((item) => item.title.toLowerCase().includes(q) || item.sub.toLowerCase().includes(q) || item.tag.toLowerCase().includes(q))
       .slice(0, 8);
   }, [searchQuery, searchableItems]);
 
   const handleResumeFromKey = (progressKey) => {
+    soundEngine.playCorrect(1);
     if (progressKey.startsWith('vocab_')) {
       const parts = progressKey.split('_');
       router.push(`/vocabulary?mode=${parts[1]}&topic=${parts[2]}&resume=true`);
@@ -1319,6 +954,7 @@ export default function HomePage() {
     }
 
     if (withAnimation) {
+      soundEngine.playFlip();
       setIsSpinningMission(true);
       let ticks = 0;
       const interval = setInterval(() => {
@@ -1328,14 +964,15 @@ export default function HomePage() {
         if (ticks >= 8) {
           clearInterval(interval);
           setIsSpinningMission(false);
+          soundEngine.playCorrect(1);
         }
       }, 90);
     } else {
       setRandomMission(pool[Math.floor(Math.random() * pool.length)]);
     }
   };
-
   const openHistoryModal = (title, subtitle, progressKey, onRetry) => {
+    soundEngine.playFlip();
     const record = userProgress[progressKey] || {};
     setHistoryModalData({
       title,
@@ -1454,43 +1091,15 @@ export default function HomePage() {
   const getStudentRankInfo = (completedCount, streak) => {
     const totalXP = completedCount * 65 + streak * 20;
     if (completedCount >= 30) {
-      return {
-        title: 'Huyền Thoại 990',
-        badge: '👑',
-        color: 'text-amber-300',
-        ringColor: '#fbbf24',
-        nextTarget: 50,
-        xp: totalXP,
-      };
+      return { title: 'Huyền Thoại 990', badge: '👑', color: 'text-amber-300', ringColor: '#fbbf24', nextTarget: 50, xp: totalXP };
     }
     if (completedCount >= 16) {
-      return {
-        title: 'Cao Thủ Vàng',
-        badge: '🥇',
-        color: 'text-yellow-300',
-        ringColor: '#facc15',
-        nextTarget: 30,
-        xp: totalXP,
-      };
+      return { title: 'Cao Thủ Vàng', badge: '🥇', color: 'text-yellow-300', ringColor: '#facc15', nextTarget: 30, xp: totalXP };
     }
     if (completedCount >= 6) {
-      return {
-        title: 'Chiến Binh Bạc',
-        badge: '⚔️',
-        color: 'text-cyan-300',
-        ringColor: '#38bdf8',
-        nextTarget: 16,
-        xp: totalXP,
-      };
+      return { title: 'Chiến Binh Bạc', badge: '⚔️', color: 'text-cyan-300', ringColor: '#38bdf8', nextTarget: 16, xp: totalXP };
     }
-    return {
-      title: 'Tân Binh Khởi Hành',
-      badge: '🌱',
-      color: 'text-emerald-300',
-      ringColor: '#34d399',
-      nextTarget: 6,
-      xp: totalXP,
-    };
+    return { title: 'Tân Binh Khởi Hành', badge: '🌱', color: 'text-emerald-300', ringColor: '#34d399', nextTarget: 6, xp: totalXP };
   };
 
   const totalCompletedGlobal = useMemo(
@@ -1503,7 +1112,6 @@ export default function HomePage() {
   );
   const globalRankPct = Math.min(100, Math.round((totalCompletedGlobal / globalRankInfo.nextTarget) * 100));
 
-  // --- POPUP CHỌN CHẾ ĐỘ THI ---
   const renderExamModePopup = () => {
     if (!selectedTest) return null;
 
@@ -1512,7 +1120,7 @@ export default function HomePage() {
         <div className={`rounded-3xl p-6 md:p-8 max-w-md w-full shadow-2xl relative border ${darkMode ? 'bg-slate-900 border-white/15 text-white' : 'bg-white border-slate-100 text-slate-800'}`}>
           <button
             onClick={() => setSelectedTest(null)}
-            className={`absolute top-4 right-4 w-8 h-8 flex items-center justify-center rounded-full transition ${darkMode ? 'bg-white/10 text-slate-300 hover:bg-white/20' : 'bg-slate-100 text-slate-500 hover:bg-slate-200'}`}
+            className={`absolute top-4 right-4 w-8 h-8 flex items-center justify-center rounded-full transition cursor-pointer ${darkMode ? 'bg-white/10 text-slate-300 hover:bg-white/20' : 'bg-slate-100 text-slate-500 hover:bg-slate-200'}`}
           >
             ✕
           </button>
@@ -1550,7 +1158,6 @@ export default function HomePage() {
     );
   };
 
-  // --- POPUP XEM LỊCH SỬ / KẾT QUẢ ---
   const renderHistoryModal = () => {
     if (!historyModalData) return null;
     const pct =
@@ -1563,7 +1170,7 @@ export default function HomePage() {
         <div className={`rounded-3xl p-6 md:p-8 max-w-md w-full shadow-2xl relative border ${darkMode ? 'bg-slate-900 border-white/15 text-white' : 'bg-white border-slate-100 text-slate-800'}`}>
           <button
             onClick={() => setHistoryModalData(null)}
-            className={`absolute top-4 right-4 w-8 h-8 flex items-center justify-center rounded-full transition ${darkMode ? 'bg-white/10 text-slate-300 hover:bg-white/20' : 'bg-slate-100 text-slate-500 hover:bg-slate-200'}`}
+            className={`absolute top-4 right-4 w-8 h-8 flex items-center justify-center rounded-full transition cursor-pointer ${darkMode ? 'bg-white/10 text-slate-300 hover:bg-white/20' : 'bg-slate-100 text-slate-500 hover:bg-slate-200'}`}
           >
             ✕
           </button>
@@ -1598,7 +1205,7 @@ export default function HomePage() {
           <div className="flex gap-3">
             <button
               onClick={() => setHistoryModalData(null)}
-              className={`flex-1 py-3 rounded-xl font-bold text-xs transition ${darkMode ? 'bg-white/10 text-slate-300 hover:bg-white/20' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}
+              className={`flex-1 py-3 rounded-xl font-bold text-xs transition cursor-pointer ${darkMode ? 'bg-white/10 text-slate-300 hover:bg-white/20' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}
             >
               Đóng
             </button>
@@ -1608,7 +1215,7 @@ export default function HomePage() {
                 setHistoryModalData(null);
                 retryFn();
               }}
-              className="flex-1 py-3 rounded-xl font-bold text-xs bg-emerald-600 text-white hover:bg-emerald-500 transition shadow-md shadow-emerald-600/20"
+              className="flex-1 py-3 rounded-xl font-bold text-xs bg-emerald-600 text-white hover:bg-emerald-500 transition shadow-md shadow-emerald-600/20 cursor-pointer"
             >
               Ôn luyện lại ngay 🚀
             </button>
@@ -1618,7 +1225,6 @@ export default function HomePage() {
     );
   };
 
-  // --- CÂY KỸ NĂNG NGỮ PHÁP 13 CHUYÊN ĐỀ CHIA 3 CHẶNG ---
   const renderGrammarSkillTree = () => {
     if (loadingProgress) return <LoadingSkeleton darkMode={darkMode} />;
 
@@ -1634,13 +1240,7 @@ export default function HomePage() {
       if (anyCompleted) overallStatus = 'completed';
       else if (anyStarted) overallStatus = 'in_progress';
 
-      return {
-        ...topic,
-        videoStatus,
-        slideStatus,
-        practiceStatus,
-        overallStatus,
-      };
+      return { ...topic, videoStatus, slideStatus, practiceStatus, overallStatus };
     });
 
     const completedCount = enrichedTopics.filter((t) => t.overallStatus === 'completed').length;
@@ -1742,7 +1342,6 @@ export default function HomePage() {
     );
   };
 
-  // --- 13 CHUYÊN ĐỀ LUYỆN TẬP NGỮ PHÁP TRONG MỤC BÀI TẬP ---
   const renderGrammarExerciseCards = () => {
     if (loadingProgress) return <LoadingSkeleton darkMode={darkMode} />;
     const dataList = buildDisplayData(GRAMMAR_TOPICS, 'grammar_practice');
@@ -1783,11 +1382,7 @@ export default function HomePage() {
                   <div className="flex items-center gap-3 min-w-0">
                     <div
                       className={`w-10 h-10 rounded-2xl flex items-center justify-center text-lg border shrink-0 ${
-                        isCompleted
-                          ? 'bg-emerald-500/20 border-emerald-400/40'
-                          : darkMode
-                          ? 'bg-white/5 border-white/10'
-                          : 'bg-slate-100 border-slate-200/80'
+                        isCompleted ? 'bg-emerald-500/20 border-emerald-400/40' : darkMode ? 'bg-white/5 border-white/10' : 'bg-slate-100 border-slate-200/80'
                       }`}
                     >
                       {item.icon}
@@ -1804,9 +1399,7 @@ export default function HomePage() {
 
                 <div
                   className={`px-3 py-1.5 rounded-xl border font-mono text-[11px] font-bold truncate ${
-                    darkMode
-                      ? 'bg-slate-950/70 border-white/10 text-violet-300'
-                      : 'bg-slate-50 border-slate-200/80 text-violet-700'
+                    darkMode ? 'bg-slate-950/70 border-white/10 text-violet-300' : 'bg-slate-50 border-slate-200/80 text-violet-700'
                   }`}
                 >
                   {item.formula}
@@ -1821,9 +1414,7 @@ export default function HomePage() {
                   </div>
                   <div className={`w-full h-1.5 rounded-full overflow-hidden ${darkMode ? 'bg-white/10' : 'bg-slate-200'}`}>
                     <div
-                      className={`h-full rounded-full transition-all duration-700 ${
-                        isCompleted ? 'bg-emerald-400' : isInProgress ? 'bg-amber-400' : 'bg-transparent'
-                      }`}
+                      className={`h-full rounded-full transition-all duration-700 ${isCompleted ? 'bg-emerald-400' : isInProgress ? 'bg-amber-400' : 'bg-transparent'}`}
                       style={{ width: `${scorePct}%` }}
                     />
                   </div>
@@ -1861,11 +1452,8 @@ export default function HomePage() {
                   <div className="flex gap-2">
                     <button
                       onClick={() =>
-                        openHistoryModal(
-                          `Ngữ pháp: ${item.title}`,
-                          item.subtitle,
-                          item.targetLessonId,
-                          () => handleNavigation('grammar_practice', item.id, '&restart=true')
+                        openHistoryModal(`Ngữ pháp: ${item.title}`, item.subtitle, item.targetLessonId, () =>
+                          handleNavigation('grammar_practice', item.id, '&restart=true')
                         )
                       }
                       className={`flex-1 py-2.5 rounded-xl font-extrabold text-xs border transition cursor-pointer ${
@@ -1890,7 +1478,6 @@ export default function HomePage() {
     );
   };
 
-  // --- DANH SÁCH 13 THẺ CHỦ ĐỀ TỪ VỰNG 3D ---
   const renderVocabTopicCards = (mode) => {
     if (loadingProgress) return <LoadingSkeleton darkMode={darkMode} />;
     const dataList = buildDisplayData(VOCAB_TOPICS, `vocab_${mode}`);
@@ -1989,11 +1576,8 @@ export default function HomePage() {
                 onResume={() => handleVocabTopicNavigation(mode, topic.id, '&resume=true')}
                 onRestart={() => handleVocabTopicNavigation(mode, topic.id, '&restart=true')}
                 onViewResult={() =>
-                  openHistoryModal(
-                    `${modeInfo?.label || 'Từ vựng'}: ${topic.title}`,
-                    topic.subtitle,
-                    topic.targetLessonId,
-                    () => handleVocabTopicNavigation(mode, topic.id, '&restart=true')
+                  openHistoryModal(`${modeInfo?.label || 'Từ vựng'}: ${topic.title}`, topic.subtitle, topic.targetLessonId, () =>
+                    handleVocabTopicNavigation(mode, topic.id, '&restart=true')
                   )
                 }
               />
@@ -2004,7 +1588,6 @@ export default function HomePage() {
     );
   };
 
-  // --- DANH SÁCH THẺ TỪNG PART TRONG MỤC BÀI TẬP ---
   const renderExercisePartCards = (skillKey) => {
     if (loadingProgress) return <LoadingSkeleton darkMode={darkMode} />;
     const parts = EXERCISE_PARTS[skillKey] || [];
@@ -2044,11 +1627,7 @@ export default function HomePage() {
                   <div className="flex items-center gap-3.5">
                     <div
                       className={`w-12 h-12 rounded-2xl flex items-center justify-center text-2xl border shrink-0 transition-transform duration-300 group-hover:scale-110 ${
-                        isCompleted
-                          ? 'bg-emerald-500/20 border-emerald-400/40'
-                          : darkMode
-                          ? 'bg-white/5 border-white/10'
-                          : 'bg-slate-100 border-slate-200/80'
+                        isCompleted ? 'bg-emerald-500/20 border-emerald-400/40' : darkMode ? 'bg-white/5 border-white/10' : 'bg-slate-100 border-slate-200/80'
                       }`}
                     >
                       {part.icon}
@@ -2056,11 +1635,7 @@ export default function HomePage() {
                     <div>
                       <div className="flex items-center gap-2">
                         <span className="text-[10px] font-black uppercase tracking-widest text-emerald-500">{part.code}</span>
-                        <span
-                          className={`text-[10px] font-bold px-2 py-0.5 rounded-md ${
-                            darkMode ? 'bg-white/10 text-slate-300' : 'bg-slate-100 text-slate-600'
-                          }`}
-                        >
+                        <span className={`text-[10px] font-bold px-2 py-0.5 rounded-md ${darkMode ? 'bg-white/10 text-slate-300' : 'bg-slate-100 text-slate-600'}`}>
                           {skillKey === 'listening' ? 'Listening' : 'Reading'}
                         </span>
                       </div>
@@ -2156,7 +1731,6 @@ export default function HomePage() {
     );
   };
 
-  // --- DANH SÁCH 10 ĐỀ THI THỬ TRONG TỪNG BỘ SÁCH ---
   const renderExamTestCards = (bookKey) => {
     if (loadingProgress) return <LoadingSkeleton darkMode={darkMode} />;
 
@@ -2280,11 +1854,7 @@ export default function HomePage() {
                     <div className="flex items-center gap-3">
                       <div
                         className={`w-11 h-11 rounded-2xl flex items-center justify-center text-xl border shrink-0 transition-transform duration-300 group-hover:scale-110 ${
-                          isCompleted
-                            ? 'bg-amber-400/20 border-amber-400/40'
-                            : darkMode
-                            ? 'bg-white/5 border-white/10'
-                            : 'bg-slate-100 border-slate-200/80'
+                          isCompleted ? 'bg-amber-400/20 border-amber-400/40' : darkMode ? 'bg-white/5 border-white/10' : 'bg-slate-100 border-slate-200/80'
                         }`}
                       >
                         {isCompleted ? '🏆' : '🎯'}
@@ -2381,76 +1951,19 @@ export default function HomePage() {
         const strokeDashoffset = circleCircumference - (progressPct / 100) * circleCircumference;
 
         const dailyQuests = [
-          {
-            id: 'streak',
-            title: 'Điểm danh giữ lửa Streak hôm nay',
-            reward: '+30 XP',
-            done: userStreak >= 1,
-            actionLabel: 'Đã nhận',
-            onAction: null,
-          },
-          {
-            id: 'vocab',
-            title: 'Hoàn thành ít nhất 1 chủ đề Từ vựng',
-            reward: '+50 XP',
-            done: vocabDone >= 1,
-            actionLabel: 'Học ngay →',
-            onAction: () => handleMenuClick('Từ vựng'),
-          },
-          {
-            id: 'skill',
-            title: 'Chinh phục 1 bài Luyện Part hoặc Ngữ pháp',
-            reward: '+80 XP',
-            done: exerciseDone >= 1,
-            actionLabel: 'Chiến luôn →',
-            onAction: () => handleMenuClick('Bài tập'),
-          },
+          { id: 'streak', title: 'Điểm danh giữ lửa Streak hôm nay', reward: '+30 XP', done: userStreak >= 1, actionLabel: 'Đã nhận', onAction: null },
+          { id: 'vocab', title: 'Hoàn thành ít nhất 1 chủ đề Từ vựng', reward: '+50 XP', done: vocabDone >= 1, actionLabel: 'Học ngay →', onAction: () => handleMenuClick('Từ vựng') },
+          { id: 'skill', title: 'Chinh phục 1 bài Luyện Part hoặc Ngữ pháp', reward: '+80 XP', done: exerciseDone >= 1, actionLabel: 'Chiến luôn →', onAction: () => handleMenuClick('Bài tập') },
         ];
 
         const dailyDoneCount = dailyQuests.filter((q) => q.done).length;
         const dailyXpEarned = dailyQuests.reduce((sum, q) => sum + (q.done ? parseInt(q.reward.replace(/\D/g, '')) : 0), 0);
 
         const roadmapStages = [
-          {
-            step: 'TRẠM 1',
-            title: 'Từ vựng cốt lõi',
-            icon: '🔤',
-            done: vocabDone,
-            total: 91,
-            accent: 'border-emerald-400/40 bg-emerald-500/15 text-emerald-500',
-            bar: 'bg-emerald-500',
-            onClick: () => handleMenuClick('Từ vựng'),
-          },
-          {
-            step: 'TRẠM 2',
-            title: 'Ngữ pháp trọng tâm',
-            icon: '📐',
-            done: grammarDone,
-            total: 26,
-            accent: 'border-sky-400/40 bg-sky-500/15 text-sky-500',
-            bar: 'bg-sky-500',
-            onClick: () => handleMenuClick('Ngữ pháp'),
-          },
-          {
-            step: 'TRẠM 3',
-            title: 'Luyện phản xạ Part',
-            icon: '✍️',
-            done: exerciseDone,
-            total: 20,
-            accent: 'border-amber-400/40 bg-amber-500/15 text-amber-500',
-            bar: 'bg-amber-500',
-            onClick: () => handleMenuClick('Bài tập'),
-          },
-          {
-            step: 'TRẠM 4',
-            title: 'Đấu trường Full-Test',
-            icon: '🎯',
-            done: examDone,
-            total: 50,
-            accent: 'border-violet-400/40 bg-violet-500/15 text-violet-500',
-            bar: 'bg-violet-500',
-            onClick: () => handleMenuClick('Luyện đề'),
-          },
+          { step: 'TRẠM 1', title: 'Từ vựng cốt lõi', icon: '🔤', done: vocabDone, total: 91, accent: 'border-emerald-400/40 bg-emerald-500/15 text-emerald-500', bar: 'bg-emerald-500', onClick: () => handleMenuClick('Từ vựng') },
+          { step: 'TRẠM 2', title: 'Ngữ pháp trọng tâm', icon: '📐', done: grammarDone, total: 26, accent: 'border-sky-400/40 bg-sky-500/15 text-sky-500', bar: 'bg-sky-500', onClick: () => handleMenuClick('Ngữ pháp') },
+          { step: 'TRẠM 3', title: 'Luyện phản xạ Part', icon: '✍️', done: exerciseDone, total: 20, accent: 'border-amber-400/40 bg-amber-500/15 text-amber-500', bar: 'bg-amber-500', onClick: () => handleMenuClick('Bài tập') },
+          { step: 'TRẠM 4', title: 'Đấu trường Full-Test', icon: '🎯', done: examDone, total: 50, accent: 'border-violet-400/40 bg-violet-500/15 text-violet-500', bar: 'bg-violet-500', onClick: () => handleMenuClick('Luyện đề') },
         ];
 
         const inProgressLessons = entries.filter(([_, p]) => p.status === 'in_progress');
@@ -2461,18 +1974,42 @@ export default function HomePage() {
 
         return (
           <div className="flex flex-col gap-6">
-            {/* 1. HERO COMMAND CENTER */}
+            {/* 1. HERO COMMAND CENTER 3D */}
             <div className="bg-gradient-to-br from-slate-900 via-slate-900 to-emerald-950 rounded-3xl p-6 md:p-8 text-white relative overflow-hidden shadow-xl border border-white/10">
               <div className="absolute -top-24 -right-20 w-80 h-80 rounded-full bg-emerald-500/20 blur-3xl pointer-events-none" />
               <div className="absolute -bottom-24 left-10 w-72 h-72 rounded-full bg-cyan-500/15 blur-3xl pointer-events-none" />
 
               <div className="relative z-10 flex flex-col lg:flex-row items-center justify-between gap-6">
                 <div className="flex-1 text-center lg:text-left">
-                  <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 border border-white/15 text-xs font-extrabold mb-3">
-                    <span>{rankInfo.badge}</span>
-                    <span className={rankInfo.color}>{rankInfo.title}</span>
-                    <span className="text-slate-400">•</span>
-                    <span className="text-amber-300">{rankInfo.xp} XP</span>
+                  <div className="flex flex-wrap items-center justify-center lg:justify-start gap-2 mb-3">
+                    <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 border border-white/15 text-xs font-extrabold">
+                      <span>{rankInfo.badge}</span>
+                      <span className={rankInfo.color}>{rankInfo.title}</span>
+                      <span className="text-slate-400">•</span>
+                      <span className="text-amber-300">{rankInfo.xp} XP</span>
+                    </div>
+
+                    {/* ĐỒNG HỒ ĐẾM NGƯỢC NGÀY THI TOEIC */}
+                    <label className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-cyan-500/15 border border-cyan-400/30 text-xs font-extrabold text-cyan-300 cursor-pointer hover:bg-cyan-500/25 transition">
+                      <span>📅</span>
+                      {daysUntilExam !== null ? (
+                        <span>
+                          {daysUntilExam > 0
+                            ? `Còn ${daysUntilExam} ngày đến kỳ thi`
+                            : daysUntilExam === 0
+                            ? 'Hôm nay là ngày thi!'
+                            : 'Đặt lại ngày thi'}
+                        </span>
+                      ) : (
+                        <span>Đặt ngày thi mục tiêu</span>
+                      )}
+                      <input
+                        type="date"
+                        value={examDate}
+                        onChange={(e) => handleExamDateChange(e.target.value)}
+                        className="w-4 opacity-0 absolute cursor-pointer"
+                      />
+                    </label>
                   </div>
 
                   <h2 className="text-2xl md:text-3xl font-black tracking-tight">
@@ -2482,8 +2019,9 @@ export default function HomePage() {
                     Hoàn thành thêm <strong className="text-white">{Math.max(0, rankInfo.nextTarget - totalCompleted)} bài học</strong> nữa để thăng hạng tiếp theo. Duy trì chuỗi học mỗi ngày nhé!
                   </p>
 
+                  {/* THANH CHỌN BAND MỤC TIÊU + NÚT TIẾP TỤC NHANH */}
                   <div className="mt-5 flex flex-wrap items-center justify-center lg:justify-start gap-2">
-                    <span className="text-[11px] font-bold text-slate-400 uppercase mr-1">🎯 Mục tiêu của bạn:</span>
+                    <span className="text-[11px] font-bold text-slate-400 uppercase mr-1">🎯 Mục tiêu:</span>
                     {TARGET_OPTIONS.map((band) => (
                       <button
                         key={band}
@@ -2497,9 +2035,19 @@ export default function HomePage() {
                         {band === '990' ? '990 👑' : band}
                       </button>
                     ))}
+
+                    {recentIncomplete && (
+                      <button
+                        onClick={() => handleResumeFromKey(recentIncomplete[0])}
+                        className="ml-0 sm:ml-2 px-3.5 py-1.5 rounded-xl text-xs font-black bg-amber-400 hover:bg-amber-300 text-slate-950 shadow-md transition cursor-pointer flex items-center gap-1"
+                      >
+                        <span>⚡ Tiếp tục bài đang làm dở →</span>
+                      </button>
+                    )}
                   </div>
                 </div>
 
+                {/* VÒNG TRÒN TIẾN ĐỘ TARGET BAND + KHUNG AVATAR */}
                 <div className="flex items-center gap-5 bg-white/5 border border-white/10 backdrop-blur-md p-4 sm:p-5 rounded-3xl shrink-0">
                   <div className="relative w-28 h-28 flex items-center justify-center">
                     <svg className="w-28 h-28 -rotate-90" viewBox="0 0 100 100">
@@ -2695,21 +2243,6 @@ export default function HomePage() {
                     </div>
                   )}
                 </div>
-
-                {recentIncomplete && (
-                  <div className={`p-4 sm:p-5 rounded-2xl border flex flex-wrap justify-between items-center gap-4 ${darkMode ? 'border-amber-400/30 bg-amber-500/10' : 'border-amber-200 bg-amber-50/80'}`}>
-                    <div>
-                      <span className="text-[10px] font-black bg-amber-500/20 text-amber-500 px-2.5 py-0.5 rounded-full uppercase">⏳ Đang làm dở</span>
-                      <h4 className={`font-extrabold text-sm mt-1.5 ${headingTextClass}`}>{formatReadableTitle(recentIncomplete[0])}</h4>
-                    </div>
-                    <button
-                      onClick={() => handleResumeFromKey(recentIncomplete[0])}
-                      className="bg-amber-500 hover:bg-amber-600 text-white font-bold text-xs px-4 py-2.5 rounded-xl shadow-sm transition cursor-pointer"
-                    >
-                      Làm tiếp ngay →
-                    </button>
-                  </div>
-                )}
               </div>
 
               {/* BỤC VINH QUANG TOP 1-2-3 */}
@@ -2843,6 +2376,7 @@ export default function HomePage() {
                     glowRgb={sub.glowRgb}
                     darkMode={darkMode}
                     onClick={() => {
+                      soundEngine.playFlip();
                       setVocabSubMenu(sub.key);
                       setVocabFilter('all');
                     }}
@@ -2904,7 +2438,10 @@ export default function HomePage() {
                       key={skill.key}
                       glowRgb={skill.glowRgb}
                       darkMode={darkMode}
-                      onClick={() => setExerciseSkill(skill.key)}
+                      onClick={() => {
+                        soundEngine.playFlip();
+                        setExerciseSkill(skill.key);
+                      }}
                       className="p-6 sm:p-7 flex flex-col justify-between gap-5 cursor-pointer"
                     >
                       <span
@@ -3025,6 +2562,7 @@ export default function HomePage() {
                       isHighlighted={doneInBook === 10}
                       darkMode={darkMode}
                       onClick={() => {
+                        soundEngine.playFlip();
                         setExamBook(book.key);
                         setExamFilter('all');
                       }}
@@ -3115,6 +2653,20 @@ export default function HomePage() {
         }
         .animate-aurora-reverse {
           animation: auroraFloat 14s ease-in-out infinite reverse;
+        }
+        ::-webkit-scrollbar {
+          width: 6px;
+          height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+          background: transparent;
+        }
+        ::-webkit-scrollbar-thumb {
+          background: rgba(16, 185, 129, 0.35);
+          border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+          background: rgba(16, 185, 129, 0.65);
         }
       `}</style>
 
@@ -3304,13 +2856,18 @@ export default function HomePage() {
               <span className="opacity-30">|</span>
               <span className="text-cyan-500">🎯 {targetBand}</span>
             </div>
-<button
-              onClick={() => setShopModalOpen(true)}
+
+            <button
+              onClick={() => {
+                soundEngine.playFlip();
+                setShopModalOpen(true);
+              }}
               className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-black bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 shadow-sm hover:brightness-110 transition cursor-pointer"
             >
               <span>🛒</span>
               <span className="hidden md:inline">Cửa hàng XP</span>
             </button>
+
             <button
               onClick={handleToggleDarkMode}
               title={darkMode ? 'Chuyển sang giao diện Ban ngày' : 'Chuyển sang Đấu trường Đêm'}
@@ -3583,8 +3140,9 @@ export default function HomePage() {
           {sidebarCollapsed ? (
             <div className="flex flex-col items-center gap-2.5 pt-3 border-t border-slate-500/15">
               <div
+                onClick={() => setShopModalOpen(true)}
                 title={`${globalRankInfo.title} • ${globalRankInfo.xp} XP`}
-                className="w-10 h-10 rounded-2xl bg-gradient-to-br from-emerald-400 to-cyan-500 text-slate-950 font-black text-xs flex items-center justify-center shadow-sm"
+                className={`w-10 h-10 rounded-2xl bg-gradient-to-br from-emerald-400 to-cyan-500 text-slate-950 font-black text-xs flex items-center justify-center cursor-pointer ${activeAvatarFrameObj.ringClass}`}
               >
                 {isMounted && currentUserId ? currentUserId.slice(0, 2).toUpperCase() : 'HV'}
               </div>
@@ -3608,12 +3166,23 @@ export default function HomePage() {
               }`}
             >
               <div className="flex items-center gap-2.5 mb-2.5">
-                <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-400 to-teal-600 text-slate-950 font-black text-xs flex items-center justify-center shrink-0 shadow-xs">
+                <div
+                  onClick={() => setShopModalOpen(true)}
+                  title="Bấm để đổi Khung Avatar"
+                  className={`w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-400 to-teal-600 text-slate-950 font-black text-xs flex items-center justify-center shrink-0 cursor-pointer ${activeAvatarFrameObj.ringClass}`}
+                >
                   {isMounted && currentUserId ? currentUserId.slice(0, 2).toUpperCase() : 'HV'}
                 </div>
                 <div className="min-w-0">
-                  <div className={`text-xs font-black truncate ${headingTextClass}`}>
-                    {isMounted && currentUserId ? currentUserId : 'Học viên'}
+                  <div className="flex items-center gap-1">
+                    <span className={`text-xs font-black truncate ${headingTextClass}`}>
+                      {isMounted && currentUserId ? currentUserId : 'Học viên'}
+                    </span>
+                    {activeAvatarFrameObj.badgeTag && (
+                      <span className="text-[9px] font-black px-1.5 py-0.5 rounded bg-amber-400/20 text-amber-400 shrink-0">
+                        {activeAvatarFrameObj.badgeTag}
+                      </span>
+                    )}
                   </div>
                   <div className="text-[10px] font-extrabold text-emerald-500 truncate">
                     {globalRankInfo.badge} {globalRankInfo.title}
