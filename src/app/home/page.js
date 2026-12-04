@@ -564,20 +564,17 @@ export default function HomePage() {
 
   const ambientTheme = BAND_AMBIENT_THEMES[targetBand] || BAND_AMBIENT_THEMES['750+'];
 
-  // Lấy khung Avatar đang trang bị từ Cửa hàng XP
   const activeAvatarFrameObj = useMemo(() => {
     return AVATAR_FRAMES.find((f) => f.id === (userStoreData?.equippedFrame || 'none')) || AVATAR_FRAMES[0];
   }, [userStoreData?.equippedFrame]);
 
-  // Tính số ngày đếm ngược đến ngày thi TOEIC
   const daysUntilExam = useMemo(() => {
     if (!examDate) return null;
     const today = new Date();
     today.setHours(0, 0, 0, 0);
     const target = new Date(examDate);
     target.setHours(0, 0, 0, 0);
-    const diff = Math.ceil((target - today) / (1000 * 60 * 60 * 24));
-    return diff;
+    return Math.ceil((target - today) / (1000 * 60 * 60 * 24));
   }, [examDate]);
 
   useEffect(() => {
@@ -1990,7 +1987,7 @@ export default function HomePage() {
                     </div>
 
                     {/* ĐỒNG HỒ ĐẾM NGƯỢC NGÀY THI TOEIC */}
-                    <label className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-cyan-500/15 border border-cyan-400/30 text-xs font-extrabold text-cyan-300 cursor-pointer hover:bg-cyan-500/25 transition">
+                    <label className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-cyan-500/15 border border-cyan-400/30 text-xs font-extrabold text-cyan-300 cursor-pointer hover:bg-cyan-500/25 transition relative">
                       <span>📅</span>
                       {daysUntilExam !== null ? (
                         <span>
@@ -2007,7 +2004,7 @@ export default function HomePage() {
                         type="date"
                         value={examDate}
                         onChange={(e) => handleExamDateChange(e.target.value)}
-                        className="w-4 opacity-0 absolute cursor-pointer"
+                        className="inset-0 opacity-0 absolute cursor-pointer"
                       />
                     </label>
                   </div>
@@ -2047,7 +2044,7 @@ export default function HomePage() {
                   </div>
                 </div>
 
-                {/* VÒNG TRÒN TIẾN ĐỘ TARGET BAND + KHUNG AVATAR */}
+                {/* VÒNG TRÒN TIẾN ĐỘ TARGET BAND */}
                 <div className="flex items-center gap-5 bg-white/5 border border-white/10 backdrop-blur-md p-4 sm:p-5 rounded-3xl shrink-0">
                   <div className="relative w-28 h-28 flex items-center justify-center">
                     <svg className="w-28 h-28 -rotate-90" viewBox="0 0 100 100">
@@ -2085,6 +2082,83 @@ export default function HomePage() {
                 </div>
               </div>
             </div>
+
+            {/* BIỂU ĐỒ RADAR NĂNG LỰC 7 PARTS & LỘ TRÌNH CÁ NHÂN HÓA */}
+            {(() => {
+              const examsWithParts = completedEntries
+                .filter(([k, p]) => k.startsWith('exam_') && p.partsAccuracy)
+                .sort((a, b) => (b[1].completedAt || '').localeCompare(a[1].completedAt || ''));
+
+              const latestExam = examsWithParts[0]?.[1];
+              if (!latestExam) return null;
+
+              const partStats = [1, 2, 3, 4, 5, 6, 7].map((p) => {
+                const st = latestExam.partsAccuracy[p] || { c: 0, t: 1 };
+                const pct = Math.round((st.c / st.t) * 100);
+                return { part: p, c: st.c, t: st.t, pct };
+              });
+
+              const weakest = [...partStats].sort((a, b) => a.pct - b.pct)[0];
+              const adviceMap = {
+                1: { label: 'Luyện nghe chép chính tả Part 1', action: () => handleExerciseNavigation('dictation_p1') },
+                2: { label: 'Luyện phản xạ Hỏi-Đáp Part 2', action: () => handleExerciseNavigation('dictation_p2') },
+                3: { label: 'Luyện nghe Hội thoại Part 3', action: () => handleExerciseNavigation('dictation_p3') },
+                4: { label: 'Luyện nghe Bài nói ngắn Part 4', action: () => handleExerciseNavigation('dictation_p4') },
+                5: { label: 'Ôn 13 chuyên đề Ngữ pháp Part 5', action: () => handleMenuClick('Ngữ pháp') },
+                6: { label: 'Luyện điền đoạn văn Part 6', action: () => handleExerciseNavigation('test_p6') },
+                7: { label: 'Luyện đọc hiểu chuyên sâu Part 7', action: () => handleExerciseNavigation('test_p7') },
+              };
+              const recommendation = adviceMap[weakest.part];
+
+              return (
+                <div className={`border rounded-3xl p-5 md:p-6 shadow-sm ${cardSurface}`}>
+                  <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+                    <div>
+                      <h3 className={`text-xs font-black uppercase tracking-wider ${headingTextClass}`}>
+                        📊 Radar Năng Lực 7 Parts & Gợi Ý Cá Nhân Hóa
+                      </h3>
+                      <p className={`text-xs mt-0.5 ${subTextClass}`}>
+                        Phân tích dựa trên đề thi thử gần nhất ({latestExam.estimatedToeic || 0}/990 điểm)
+                      </p>
+                    </div>
+                    <button
+                      onClick={recommendation.action}
+                      className="px-4 py-2 rounded-xl bg-rose-500/15 border border-rose-400/35 text-rose-400 hover:bg-rose-500 hover:text-white text-xs font-black transition cursor-pointer"
+                    >
+                      🎯 Cải thiện Part {weakest.part} ({weakest.pct}%) →
+                    </button>
+                  </div>
+
+                  <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2.5">
+                    {partStats.map((item) => {
+                      const isWeak = item.part === weakest.part;
+                      const barCls = item.pct >= 80 ? 'bg-emerald-400' : item.pct >= 50 ? 'bg-amber-400' : 'bg-rose-500';
+                      return (
+                        <div
+                          key={item.part}
+                          className={`p-3 rounded-2xl border text-center ${
+                            isWeak
+                              ? 'border-rose-400/50 bg-rose-500/10'
+                              : darkMode
+                              ? 'border-white/10 bg-white/5'
+                              : 'border-slate-200/80 bg-slate-50/70'
+                          }`}
+                        >
+                          <div className="text-[10px] font-black uppercase text-slate-400">Part {item.part}</div>
+                          <div className={`text-base font-black my-1 ${isWeak ? 'text-rose-400' : headingTextClass}`}>{item.pct}%</div>
+                          <div className="w-full h-1.5 rounded-full bg-slate-500/20 overflow-hidden mb-1">
+                            <div className={`h-full rounded-full ${barCls}`} style={{ width: `${item.pct}%` }} />
+                          </div>
+                          <div className="text-[10px] font-mono text-slate-400">
+                            {item.c}/{item.t}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              );
+            })()}
 
             {/* 2. BẢN ĐỒ LỘ TRÌNH 4 TRẠM CHINH PHỤC */}
             <div className={`border rounded-3xl p-5 md:p-6 shadow-sm transition-colors ${cardSurface}`}>
@@ -2653,20 +2727,6 @@ export default function HomePage() {
         }
         .animate-aurora-reverse {
           animation: auroraFloat 14s ease-in-out infinite reverse;
-        }
-        ::-webkit-scrollbar {
-          width: 6px;
-          height: 6px;
-        }
-        ::-webkit-scrollbar-track {
-          background: transparent;
-        }
-        ::-webkit-scrollbar-thumb {
-          background: rgba(16, 185, 129, 0.35);
-          border-radius: 9999px;
-        }
-        ::-webkit-scrollbar-thumb:hover {
-          background: rgba(16, 185, 129, 0.65);
         }
       `}</style>
 

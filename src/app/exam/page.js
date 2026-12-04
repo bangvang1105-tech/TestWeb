@@ -6,6 +6,7 @@ import { Roboto } from 'next/font/google';
 import { db } from '@/firebase';
 import { collection, getDocs, doc, getDoc, query, setDoc } from 'firebase/firestore';
 import { soundEngine } from '@/utils/soundEffects';
+import ScorecardModal from '@/components/ScorecardModal';
 
 const roboto = Roboto({
   weight: ['400', '500', '700', '900'],
@@ -61,6 +62,7 @@ function ExamContent() {
   const [isSubmitted, setIsSubmitted] = useState(false);
   const [scoreResult, setScoreResult] = useState(null);
   const [showReportModal, setShowReportModal] = useState(false);
+  const [showScorecardModal, setShowScorecardModal] = useState(false);
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
@@ -266,6 +268,7 @@ function ExamContent() {
             status: 'completed',
             score: totalCorrect,
             estimatedToeic: totalToeicScore,
+            partsAccuracy,
             totalQuestions: 200,
             completedAt: new Date().toISOString(),
           },
@@ -429,12 +432,20 @@ function ExamContent() {
                 Nộp Bài ✔
               </button>
             ) : (
-              <button
-                onClick={() => setShowReportModal(true)}
-                className="bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs px-3.5 py-2 rounded-xl shadow-md transition cursor-pointer"
-              >
-                📊 Bảng điểm
-              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={() => setShowScorecardModal(true)}
+                  className="bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs px-3 py-2 rounded-xl shadow-md transition cursor-pointer"
+                >
+                  📸 Phiếu điểm
+                </button>
+                <button
+                  onClick={() => setShowReportModal(true)}
+                  className="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs px-3 py-2 rounded-xl shadow-md transition cursor-pointer"
+                >
+                  📊 Kết quả
+                </button>
+              </div>
             )}
           </div>
         </div>
@@ -973,6 +984,12 @@ function ExamContent() {
               ← Về trang chủ
             </button>
             <button
+              onClick={() => setShowScorecardModal(true)}
+              className="px-6 py-3 font-black text-xs text-slate-950 bg-amber-400 hover:bg-amber-300 rounded-xl transition shadow-lg cursor-pointer"
+            >
+              📸 Xuất ảnh bảng điểm
+            </button>
+            <button
               onClick={() => setShowReportModal(false)}
               className="px-7 py-3 font-black text-xs text-slate-950 bg-gradient-to-r from-emerald-400 to-teal-400 hover:brightness-110 rounded-xl transition shadow-lg cursor-pointer"
             >
@@ -981,6 +998,16 @@ function ExamContent() {
           </div>
         </div>
       )}
+
+      {/* MODAL XUẤT ẢNH PHIẾU BÁO ĐIỂM */}
+      <ScorecardModal
+        isOpen={showScorecardModal}
+        onClose={() => setShowScorecardModal(false)}
+        studentName={typeof window !== 'undefined' ? localStorage.getItem('userId') || 'Học viên' : 'Học viên'}
+        bookName={book}
+        testId={testId}
+        scoreResult={scoreResult}
+      />
     </div>
   );
 }
